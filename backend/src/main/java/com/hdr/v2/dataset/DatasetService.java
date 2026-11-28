@@ -223,26 +223,11 @@ public class DatasetService {
                 DELETE FROM t_v2_dataset_sample WHERE version_id IN
                     (SELECT id FROM t_v2_dataset_version WHERE dataset_id=?)
                 """, datasetId);
-        // 归入的识别采集样本：恢复成"无归属"，可以再归入别的数据集
-        jdbc.update("UPDATE t_collected_sample SET source_dataset_id=NULL "
-                + "WHERE source_dataset_id=? AND source<>'IMPORT'", datasetId);
-        // 导入的样本：没被其他数据集版本引用就删掉记录；被引用则只解除归属
-        for (Map<String, Object> row : jdbc.queryForList(
-                "SELECT id, artifact_path FROM t_collected_sample WHERE source_dataset_id=? AND source='IMPORT'",
-                datasetId)) {
-            Long sampleId = ((Number) row.get("id")).longValue();
-            Long refs = jdbc.queryForObject("""
-                    SELECT COUNT(*) FROM t_v2_dataset_sample s JOIN t_v2_dataset_version v ON v.id=s.version_id
-                    WHERE s.sample_id=? AND v.dataset_id<>?
-                    """, Long.class, sampleId, datasetId);
-            if (refs == null || refs == 0) {
-                jdbc.update("DELETE FROM t_collected_sample WHERE id=?", sampleId);
-                collected.deleteArtifactIfOrphan((String) row.get("artifact_path"));
-            } else {
-                jdbc.update("UPDATE t_collected_sample SET source_dataset_id=NULL WHERE id=?", sampleId);
-            }
-        }
+        // 先记下归属本数据集的样本，删完版本后统一处理
+        List<Long> owned = jdbc.query("SELECT id FROM t_collected_sample WHERE source_dataset_id=?",
+                (rs, i) -> rs.getLong(1), datasetId);
         jdbc.update("DELETE FROM t_v2_dataset_version WHERE dataset_id=?", datasetId);
+        pruneAbandonedSamples(datasetId, owned);
         jdbc.update("DELETE FROM t_v2_dataset WHERE id=?", datasetId);
         jdbc.update("DELETE FROM t_import_batch WHERE dataset_id=?", datasetId);
     }
@@ -332,9 +317,33 @@ public class DatasetService {
                 "SELECT COUNT(*) FROM t_v2_training_task WHERE dataset_version_id=?", Long.class, versionId);
         if (used != null && used > 0)
             throw new V2Exception(409, "该版本有 " + used + " 个训练任务引用过，不能删除", "VERSION_IN_USE");
+        List<Long> removed = jdbc.query("SELECT sample_id FROM t_v2_dataset_sample WHERE version_id=?",
+                (rs, i) -> rs.getLong(1), versionId);
         jdbc.update("DELETE FROM t_v2_dataset_sample WHERE version_id=?", versionId);
         jdbc.update("DELETE FROM t_v2_dataset_version WHERE id=?", versionId);
+        pruneAbandonedSamples(datasetId, removed);
         refreshCounts(datasetId);
+    }
+
+    /**
+     * 删除版本/数据集后调用：样本若已不属于该数据集的任何版本，彻底删除记录与图片。
+     * 仍被别的数据集版本引用时只解除归属，避免破坏别人的版本。
+     */
+    private void pruneAbandonedSamples(long datasetId, List<Long> sampleIds) {
+        for (Long sampleId : new java.util.LinkedHashSet<>(sampleIds)) {
+            List<String> artifacts = jdbc.query(
+                    "SELECT artifact_path FROM t_collected_sample WHERE id=? AND source_dataset_id=?",
+                    (rs, i) -> rs.getString(1), sampleId, datasetId);
+            if (artifacts.isEmpty()) continue;
+            Long refs = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM t_v2_dataset_sample WHERE sample_id=?", Long.class, sampleId);
+            if (refs != null && refs > 0) {
+                jdbc.update("UPDATE t_collected_sample SET source_dataset_id=NULL WHERE id=?", sampleId);
+                continue;
+            }
+            jdbc.update("DELETE FROM t_collected_sample WHERE id=?", sampleId);
+            collected.deleteArtifactIfOrphan(artifacts.get(0));
+        }
     }
 
     /**
