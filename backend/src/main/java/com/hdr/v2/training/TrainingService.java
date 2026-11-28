@@ -6,8 +6,12 @@ import com.hdr.v2.V2Exception;
 import com.hdr.v2.assets.CatalogueService;
 import com.hdr.v2.model.ModelAdminService;
 import com.hdr.v2.recognition.ModelClient;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +42,11 @@ public class TrainingService {
                            String initFrom, String targetModelId, String modelVersion, String artifact, String sha256, Long sizeBytes,
                            String errorCategory, String errorMessage, String queuedAt, String startedAt,
                            String finishedAt, String datasetVersionId, Integer prepareProgress, JsonNode metrics) {}
+    private static final Logger LOG = LoggerFactory.getLogger(TrainingService.class);
+
+    @Value("${hdr.training.stale-queued-minutes:3}")
+    private int staleQueuedMinutes;
+
     private static final List<String> STATES = List.of("QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELED");
     private final JdbcTemplate jdbc;
     private final ModelClient client;
@@ -143,6 +152,46 @@ public class TrainingService {
         body.put("labels", exported.labels());
         body.put("writers", exported.writers());
         return body;
+    }
+
+    /**
+     * 僵尸排队清理：worker 在“上报 RUNNING”之前失败时，后端收不到任何回调，任务会永远停在 QUEUED。
+     * 判定：QUEUED + attempt=0 + 超过阈值；且当前没有 RUNNING/PREPARING 任务（否则 worker 只是在忙，队列是正常的）。
+     */
+    @Scheduled(fixedDelayString = "${hdr.training.sweep-queued-ms:60000}",
+            initialDelayString = "${hdr.training.sweep-queued-initial-ms:30000}")
+    public void sweepStaleQueued() {
+        if (staleQueuedMinutes <= 0) return;
+        try {
+            Long busy = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM t_v2_training_task WHERE status IN ('RUNNING','PREPARING')",
+                    Long.class);
+            if (busy != null && busy > 0) return;
+            List<String> stale = jdbc.query("""
+                    SELECT id FROM t_v2_training_task
+                    WHERE status='QUEUED' AND attempt=0
+                      AND queued_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL ? MINUTE)
+                    """, (rs, i) -> rs.getString(1), staleQueuedMinutes);
+            for (String id : stale) {
+                int changed = jdbc.update("""
+                        UPDATE t_v2_training_task
+                        SET status='FAILED', error_category='SCHEDULE_LOST',
+                            error_message='排队超时：任务未被 worker 接管（worker 重启或后端不可用），请重新提交',
+                            finished_at=UTC_TIMESTAMP()
+                        WHERE id=? AND status='QUEUED' AND attempt=0
+                        """, Long.parseLong(id));
+                if (changed == 0) continue;
+                LOG.warn("清理僵尸排队任务 #{}（超过 {} 分钟未被接管）", id, staleQueuedMinutes);
+                try {
+                    jdbc.query("SELECT * FROM t_v2_training_task WHERE id=?",
+                            (rs, i) -> view(row(rs, i)), Long.parseLong(id)).forEach(events::publish);
+                } catch (Exception ignored) {
+                    // 推送失败不影响清理
+                }
+            }
+        } catch (Exception error) {
+            LOG.warn("僵尸排队清理失败: {}", error.getClass().getSimpleName());
+        }
     }
 
     /** worker 尽力上报的准备进度：只做范围校验，终态任务直接忽略。 */
