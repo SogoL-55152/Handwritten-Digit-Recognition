@@ -32,7 +32,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addMapping("/api/**")
                 .allowedOriginPatterns(java.util.Arrays.stream(allowedOrigins.split(","))
                         .map(String::trim).filter(value -> !value.isEmpty()).toArray(String[]::new))
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .exposedHeaders("Retry-After")
                 .maxAge(3600);
