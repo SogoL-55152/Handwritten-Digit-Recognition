@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MAX_DIGITS_OPTIONS, buildMultiForm, buildMultiQuery, buildMultiSampleForm, multiSummary, resolveMultiSampleLabel, validateMultiLabel } from '../src/recognition/multi.js'
 
-test('multi-digit options cover 1-4', () => {
-  assert.deepEqual(MAX_DIGITS_OPTIONS, [1, 2, 3, 4])
+test('multi-digit options cover 1-3', () => {
+  assert.deepEqual(MAX_DIGITS_OPTIONS, [1, 2, 3])
 })
 
 test('form carries the image and the source (limit travels as a query param)', () => {
@@ -48,12 +48,13 @@ test('summary reports an accepted string', () => {
   assert.match(summary.hint, /阈值以上/)
 })
 
-test('multi sample label must be 1-4 digits typed by the user', () => {
+test('multi sample label must be 1-3 digits typed by the user', () => {
   assert.equal(validateMultiLabel('351'), '')
   assert.equal(validateMultiLabel(' 7 '), '')
   assert.match(validateMultiLabel(''), /请填写/)
-  assert.match(validateMultiLabel('35a'), /1–4 位数字/)
-  assert.match(validateMultiLabel('12345'), /1–4 位数字/)
+  assert.match(validateMultiLabel('35a'), /1–3 位数字/)
+  assert.match(validateMultiLabel('1234'), /1–3 位数字/)
+  assert.match(validateMultiLabel('12345'), /1–3 位数字/)
 })
 
 test('multi sample form carries labelText instead of a single label', () => {
@@ -77,6 +78,6 @@ test('verdict confirm reuses the predicted string, correct mode uses what the us
 
 test('query carries the digit limit and asks for enhancement only for images', () => {
   assert.equal(buildMultiQuery(3, false), '?maxDigits=3')
-  assert.equal(buildMultiQuery(4, true), '?maxDigits=4&enhance=true')
+  assert.equal(buildMultiQuery(2, true), '?maxDigits=2&enhance=true')
   assert.equal(buildMultiQuery(1, undefined), '?maxDigits=1')
 })

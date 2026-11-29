@@ -231,12 +231,12 @@ onUnmounted(() => { observer?.disconnect(); controller.dispose(); board?.dispose
       </div>
       <label class="consent-row multi-toggle">
         <input type="checkbox" v-model="multi.enabled" />
-        <span>多位数识别：写 1–4 个间隔的数字（画板或导入图片）</span>
+        <span>多位数识别：写 1–3 个间隔的数字（画板或导入图片）</span>
         <select v-model.number="multi.maxDigits" :disabled="!multi.enabled" aria-label="最多几位">
           <option v-for="value in MAX_DIGITS_OPTIONS" :key="value" :value="value">最多 {{ value }} 位</option>
         </select>
       </label>
-      <p v-if="multi.enabled" class="muted">会写入识别历史；数字之间要留空隙，最多 4 位。</p>
+      <p v-if="multi.enabled" class="muted">会写入识别历史；数字之间要留空隙，最多 3 位。</p>
       <label class="consent-row">
         <input type="checkbox" :checked="consentGiven" @change="setConsent($event.target.checked)" />
         <span>同意把识别图片与我的标注用于模型评估与改进（勾选一次后长期有效，可随时取消）</span>
@@ -273,7 +273,7 @@ onUnmounted(() => { observer?.disconnect(); controller.dispose(); board?.dispose
           </div>
           <div v-if="multi.sampleMode === 'correct'" class="sample-input-row">
             <span>实际是：</span>
-            <input v-model="multi.labelText" maxlength="4" inputmode="numeric" placeholder="例如 351"
+            <input v-model="multi.labelText" maxlength="3" inputmode="numeric" placeholder="例如 351"
                    aria-label="你实际写的数字" @input="multi.sampleError = ''" />
             <button type="button" class="primary" :disabled="multi.sampleSubmitting || !multi.labelText" @click="submitMultiSample('correct')">{{ multi.sampleSubmitting ? '提交中…' : '提交标注' }}</button>
           </div>

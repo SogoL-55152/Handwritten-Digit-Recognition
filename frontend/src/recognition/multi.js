@@ -1,5 +1,5 @@
 /** 多位数预览的纯逻辑：表单构造与结果整理，便于单测。 */
-export const MAX_DIGITS_OPTIONS = [1, 2, 3, 4]
+export const MAX_DIGITS_OPTIONS = [1, 2, 3]
 
 export function buildMultiForm(image, maxDigits, source = 'WEB') {
   const form = new FormData()
@@ -34,11 +34,11 @@ export function multiSummary(response) {
   }
 }
 
-/** 多位数采集：用户手输实际写的数字串（1–4 位），不是点选。 */
+/** 多位数采集：用户手输实际写的数字串（1–3 位），不是点选。 */
 export function validateMultiLabel(value) {
   const text = String(value ?? '').trim()
   if (!text) return '请填写你实际写的数字'
-  if (!/^[0-9]{1,4}$/.test(text)) return '只能填 1–4 位数字'
+  if (!/^[0-9]{1,3}$/.test(text)) return '只能填 1–3 位数字'
   return ''
 }
 
