@@ -1,4 +1,4 @@
-.history-page { padding: 16px 16px 32px; }
+.history-page { padding: 16px 16px 32px; min-height: 100vh; background: #f5f7fb; }
 
 .notice { padding: 10px 12px; border-radius: 8px; background: #f0f5fc; color: #33506f; font-size: 13px; margin-bottom: 10px; }
 .notice.error { background: #fdf0ef; color: #a5342a; }

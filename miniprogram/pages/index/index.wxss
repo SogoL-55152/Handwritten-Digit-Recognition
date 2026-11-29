@@ -15,7 +15,7 @@
 .error { margin: 24rpx 0; color: #a12622; font-size: 26rpx; line-height: 1.7; }
 .result { font-size: 26rpx; line-height: 1.9; overflow-wrap: anywhere; }
 .links { display: flex; gap: 16rpx; margin-bottom: 24rpx; }
-.links button { flex: 1; font-size: 26rpx; }
+.links button { flex: 1; font-size: 26rpx; white-space: nowrap; overflow: visible; }
 .input-modes { display: flex; gap: 16rpx; margin-bottom: 24rpx; }
 .mode-button { flex: 1; min-width: 0; height: 80rpx; margin: 0; padding: 0 16rpx; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; font-size: 28rpx; color: #2345c4; background: #eaf0ff; border-radius: 16rpx; }
 .mode-button.selected { background: #2f54eb; color: #ffffff; }
@@ -34,10 +34,10 @@
 /* 标注反馈 */
 .feedback { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx dashed #dfe5ee; }
 .feedback-question { font-size: 26rpx; color: #33475e; margin-bottom: 12rpx; }
-.feedback-actions { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.feedback-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12rpx; }
 .mini { display: inline-flex; align-items: center; justify-content: center; min-width: 0; width: auto;
-  height: 60rpx; min-height: 60rpx; margin: 0; padding: 0 20rpx; font-size: 24rpx; line-height: 1.2;
-  border-radius: 12rpx; background: #f3f6fb; color: #33475e; }
+  height: 64rpx; min-height: 64rpx; margin: 0; padding: 0 20rpx; font-size: 24rpx; line-height: 1.2;
+  white-space: nowrap; overflow: visible; border-radius: 12rpx; background: #f3f6fb; color: #33475e; }
 .mini::after { border: none; }
 .mini.primary { background: #2f54eb; color: #ffffff; }
 .label-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10rpx; margin-top: 12rpx; }
@@ -46,5 +46,5 @@
 .label-input { flex: 1; height: 60rpx; padding: 0 16rpx; border: 1rpx solid #dfe5ee; border-radius: 12rpx; font-size: 26rpx; }
 .history-link { width: 100%; height: 72rpx; min-height: 72rpx; margin: 8rpx 0 24rpx; padding: 0 24rpx;
   display: flex; align-items: center; justify-content: center; line-height: 1.2; font-size: 26rpx;
-  color: #2345c4; background: #eaf0ff; border-radius: 16rpx; }
+  white-space: nowrap; color: #2345c4; background: #eaf0ff; border-radius: 16rpx; }
 .history-link::after { border: none; }

@@ -283,3 +283,7 @@ desktop.ini
 
 # 汇报材料不入库
 docs/*.pptx
+
+# 微信开发者工具误把仓库根目录当项目导入时生成的配置（小程序项目在 miniprogram/ 下）
+/project.config.json
+/project.private.config.json
