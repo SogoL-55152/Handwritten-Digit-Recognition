@@ -28,8 +28,8 @@
         <button id="drawing-mode" class="mode-button {{inputKind === 'drawing' ? 'selected' : ''}}" data-kind="drawing" bindtap="onInputKindChange">手写数字</button>
         <button id="image-mode" class="mode-button {{inputKind === 'image' ? 'selected' : ''}}" data-kind="image" bindtap="onInputKindChange">导入图片</button>
       </view>
-      <view hidden="{{inputKind !== 'drawing' || boardFlash}}">
-        <drawing-board id="business-board" simple="{{true}}" bind:change="onDrawingChange" />
+      <view hidden="{{inputKind !== 'drawing'}}">
+        <drawing-board wx:if="{{!boardFlash}}" id="business-board" simple="{{true}}" bind:change="onDrawingChange" />
       </view>
       <view class="card image-input" wx:if="{{inputKind === 'image'}}">
         <view class="note">从相册选择一张 PNG / JPEG，只包含一个 0–9 数字。单张最多 5 MiB，最长边 2048 像素。</view>

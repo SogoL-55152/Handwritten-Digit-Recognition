@@ -50,18 +50,13 @@ Page({
     const runtime = getRuntime()
     this.setData({ authorized: false, user: null, workspaces: [], workspace: null, workspaceReady: false, error: '', loading: true,
       pilot: runtime.mode === 'pilot', configurationError: runtime.error, consentGiven: readConsent() })
-    // Canvas 2D 原生层在页面重新显示后可能残留白块（滑动后消失）；
-    // 一帧隐藏再显示强制原生层重组。隐藏期间画板组件可能重新触发初始化而失败
-    // （隐藏时节点尺寸为 0），恢复显示后若仍未就绪则自动重新初始化。
+    // Canvas 2D 原生层在页面重新显示后可能残留白块（滑动后消失）。
+    // 隐藏-显示切换不能可靠触发原生层重组；改为销毁并重建画板组件
+    // （wx:if 重挂载后组件自带的 ready() 会重新初始化，原生层全新）。
+    // 代价：返回后画板为空白（与手动重新初始化的效果一致，但全自动）。
     if (this.data.inputKind === 'drawing') {
       this.setData({ boardFlash: true }, () => {
-        setTimeout(() => {
-          if (!this._active) return
-          this.setData({ boardFlash: false }, () => {
-            const board = this.selectComponent('#business-board')
-            if (board && !board.getSnapshot().ready) board.initCanvas()
-          })
-        }, 50)
+        setTimeout(() => { if (this._active) this.setData({ boardFlash: false }) }, 50)
       })
     }
     const candidate = readSession()
