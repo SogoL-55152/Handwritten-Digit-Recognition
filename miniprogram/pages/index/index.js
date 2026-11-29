@@ -51,10 +51,17 @@ Page({
     this.setData({ authorized: false, user: null, workspaces: [], workspace: null, workspaceReady: false, error: '', loading: true,
       pilot: runtime.mode === 'pilot', configurationError: runtime.error, consentGiven: readConsent() })
     // Canvas 2D 原生层在页面重新显示后可能残留白块（滑动后消失）；
-    // 一帧隐藏再显示强制原生层重组，不触碰画板位图（笔迹保留）。
+    // 一帧隐藏再显示强制原生层重组。隐藏期间画板组件可能重新触发初始化而失败
+    // （隐藏时节点尺寸为 0），恢复显示后若仍未就绪则自动重新初始化。
     if (this.data.inputKind === 'drawing') {
       this.setData({ boardFlash: true }, () => {
-        setTimeout(() => { if (this._active) this.setData({ boardFlash: false }) }, 50)
+        setTimeout(() => {
+          if (!this._active) return
+          this.setData({ boardFlash: false }, () => {
+            const board = this.selectComponent('#business-board')
+            if (board && !board.getSnapshot().ready) board.initCanvas()
+          })
+        }, 50)
       })
     }
     const candidate = readSession()
