@@ -351,7 +351,9 @@ Page({
   onDigitsChange(event) {
     if (!this._active) return
     this._cancelRecognition()
-    this.setData({ multiDigits: Number(event.detail.value) + 1, multiResult: null, multiError: '' })
+    // 位数上限 3：picker 只给 1–3，这里再夹一次，避免旧数据或异常回调把 4 位发出去。
+    const digits = Math.min(3, Math.max(1, Number(event.detail.value) + 1))
+    this.setData({ multiDigits: digits, multiResult: null, multiError: '' })
   },
 
   async recognizeMulti() {

@@ -21,6 +21,14 @@ test('user-facing templates omit development and password implementation explana
   assert.match(read('pages/index/index.wxml'), /simple="\{\{true\}\}"/)
 })
 
+test('多位数识别位数上限是 3：picker 不再提供 4 位，说明文案同步', () => {
+  const text = read('pages/index/index.wxml')
+  assert.ok(text.includes('写 1–3 个间隔的数字'))
+  assert.ok(!text.includes('写 1–4 个间隔的数字'))
+  assert.ok(text.includes('range="{{[1,2,3]}}"'))
+  assert.ok(!text.includes('[1,2,3,4]'))
+})
+
 test('primary buttons explicitly center text and stay within page width', () => {
   for (const [file, selector] of [['pages/login/login.wxss', '.btn'], ['pages/index/index.wxss', '.recognize']]) {
     const rule = read(file).split(`${selector} {`)[1].split('}')[0]
