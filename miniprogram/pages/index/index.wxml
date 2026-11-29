@@ -41,17 +41,26 @@
         <view class="error" wx:if="{{imageError}}">{{imageError}}</view>
         <view class="note">选择后仅预览，点击“识别图片”才上传。不扫描相册，不使用相机。</view>
       </view>
-      <view class="multi-row">
+      <view class="switch-row">
         <switch checked="{{multiEnabled}}" bindchange="onMultiToggle" />
+        <view class="switch-label">
+          <text class="switch-title">多位数识别</text>
+          <text class="switch-desc">写 1–4 个间隔的数字，或导入这样的图片，一次识别整串</text>
+        </view>
+      </view>
+      <view class="digit-row" wx:if="{{multiEnabled}}">
+        <text class="switch-title">最多位数</text>
         <picker range="{{[1,2,3,4]}}" value="{{multiDigits - 1}}" bindchange="onDigitsChange">
-          <view class="note">最多 {{multiDigits}} 位数字</view>
+          <view class="picker-value">{{multiDigits}} 位 ▾</view>
         </picker>
       </view>
-      <view class="consent-row">
+      <view class="switch-row">
         <switch id="consent-switch" checked="{{consentGiven}}" bindchange="onConsentChange" />
-        <view class="note">同意把识别图片与我的标注用于模型评估与改进（可随时取消）</view>
+        <view class="switch-label">
+          <text class="switch-title">允许用于模型改进</text>
+          <text class="switch-desc">同意把识别图片与我的标注用于模型评估与改进，可随时取消</text>
+        </view>
       </view>
-      <view class="note" wx:if="{{multiEnabled}}">先在画板写 1–4 个间隔的数字，或导入这样的图片，再点下方的多位数识别。</view>
       <button id="recognize-input" class="recognize" bindtap="recognizePrimary"
               loading="{{recognizing || multiBusy}}"
               disabled="{{recognizing || multiBusy || (inputKind === 'image' ? (!imagePath || imageBusy) : !hasInk)}}">
@@ -71,8 +80,12 @@
         <view class="feedback" wx:if="{{multiFeedback.sentFor !== multiResult.requestId}}">
           <view class="feedback-question">这串数字识别对了吗？</view>
           <view class="feedback-actions">
-            <button class="mini primary" disabled="{{multiFeedback.busy}}" bindtap="confirmMulti">✓ 对</button>
-            <button class="mini" disabled="{{multiFeedback.busy}}" bindtap="openMultiCorrect">✗ 不对</button>
+            <button class="mini primary" disabled="{{multiFeedback.busy}}" bindtap="confirmMulti">
+              <text class="btn-icon">✓</text><text>对</text>
+            </button>
+            <button class="mini" disabled="{{multiFeedback.busy}}" bindtap="openMultiCorrect">
+              <text class="btn-icon">✗</text><text>不对</text>
+            </button>
             <button class="mini" disabled="{{multiFeedback.busy}}" bindtap="skipMultiFeedback">跳过</button>
           </view>
           <view wx:if="{{multiFeedback.wrongOpen}}" class="feedback-correct">
@@ -92,8 +105,12 @@
         <view class="feedback" wx:if="{{feedback.sentFor !== result.requestId}}">
           <view class="feedback-question">识别对了吗？</view>
           <view class="feedback-actions" wx:if="{{!feedback.wrongOpen}}">
-            <button class="mini primary" disabled="{{feedback.busy}}" bindtap="confirmSingle">✓ 对，就是 {{result.digit}}</button>
-            <button class="mini" disabled="{{feedback.busy}}" bindtap="openWrongGrid">✗ 不对</button>
+            <button class="mini primary" disabled="{{feedback.busy}}" bindtap="confirmSingle">
+              <text class="btn-icon">✓</text><text>对，就是 {{result.digit}}</text>
+            </button>
+            <button class="mini" disabled="{{feedback.busy}}" bindtap="openWrongGrid">
+              <text class="btn-icon">✗</text><text>不对</text>
+            </button>
             <button class="mini" disabled="{{feedback.busy}}" bindtap="skipSingleFeedback">跳过</button>
           </view>
           <view wx:else class="label-grid">
