@@ -23,8 +23,7 @@ if str(SCRIPT_ROOT) not in sys.path:
 
 from services.inference_policy import AcceptancePolicy  # noqa: E402
 from services.inference_registry import ModelRegistry  # noqa: E402
-from services.multidigit import normalize_segment, segment_canvas, segments_of, top_guesses  # noqa: E402
-from services.tta import TTA_VIEWS_3, TTA_VIEWS_5, tta_probabilities  # noqa: E402
+from services.multidigit import normalize_segment, segments_of, top_guesses  # noqa: E402
 from train_canvas_aug import canvas_style, photo_style, read_idx, read_labels  # noqa: E402
 
 MAX_DIGITS = 4
@@ -80,21 +79,8 @@ def load_model(registry_path: Path, version: str | None):
     raise SystemExit(f"registry 里没有通过校验的 {version}")
 
 
-def segment_probabilities(service, mask: np.ndarray, ink: np.ndarray, segment, tta_views) -> list[float] | None:
-    """单段推理：无 TTA 时走原路径；有 TTA 时先在像素空间多视角平均。"""
-    if not tta_views:
-        normalized = normalize_segment(mask, ink, segment)
-        if normalized is None:
-            return None
-        return service.probabilities(normalized)
-    canvas = segment_canvas(mask, ink, segment)
-    if canvas is None:
-        return None
-    return tta_probabilities(service, canvas, views=tta_views)
-
-
-def evaluate_once(service, gray: np.ndarray, labels: list[int], tta_views=None) -> dict | None:
-    """对一张合成多位图跑线上链路：切分→归一化→逐位推理（可选 TTA）。"""
+def evaluate_once(service, gray: np.ndarray, labels: list[int]) -> dict | None:
+    """对一张合成多位图跑线上链路：切分→归一化→逐位推理。"""
     try:
         segments, ink, mask = segments_of(gray)
     except ValueError:
@@ -103,11 +89,11 @@ def evaluate_once(service, gray: np.ndarray, labels: list[int], tta_views=None) 
         return {"segments": len(segments), "expected": len(labels), "failed": True}
     digits, ok = [], True
     for segment, label in zip(segments, labels):
-        probabilities = segment_probabilities(service, mask, ink, segment, tta_views)
-        if probabilities is None:
+        normalized = normalize_segment(mask, ink, segment)
+        if normalized is None:
             ok = False
             continue
-        digit, confidence, margin = top_guesses(probabilities)
+        digit, confidence, margin = top_guesses(service.probabilities(normalized))
         digits.append({"expected": label, "digit": digit,
                        "confidence": round(confidence, 6), "margin": round(margin, 6)})
     return {"segments": len(segments), "expected": len(labels), "failed": False,
@@ -121,8 +107,6 @@ def main() -> None:
                         help="要评测的位数，逗号分隔（默认 1,2,3,4）")
     parser.add_argument("--seed", type=int, default=20261129)
     parser.add_argument("--photo", action="store_true", help="用照片风格渲染（默认画板风格）")
-    parser.add_argument("--tta", default="off", choices=["off", "rot3", "full5"],
-                        help="逐字推理的多视角平均：off（默认）/ rot3（±3°）/ full5（±3° 加缩放）")
     parser.add_argument("--model-version", default=None, help="registry 版本号；默认第一个条目")
     parser.add_argument("--data-dir", default=str(SCRIPT_ROOT / "data" / "MNIST" / "raw"))
     parser.add_argument("--registry", default=str(SCRIPT_ROOT / "weights" / "registry.json"))
@@ -136,7 +120,6 @@ def main() -> None:
     print(f"model: {entry['modelId']} / {entry['modelVersion']} "
           f"({entry['preprocessVersion']}, sha {entry['sha256'][:12]}…)")
     style = photo_style if args.photo else canvas_style
-    tta_views = {"off": None, "rot3": TTA_VIEWS_3, "full5": TTA_VIEWS_5}[args.tta]
 
     summary = {}
     all_confusions: dict[str, dict[str, int]] = {}
@@ -156,7 +139,7 @@ def main() -> None:
             chosen = rng.choice(len(images), size=digits_count, replace=False)
             rendered = [style(images[i], rng) for i in chosen]
             gray = compose_string(rendered, rng)
-            result = evaluate_once(service, gray, [int(labels[i]) for i in chosen], tta_views)
+            result = evaluate_once(service, gray, [int(labels[i]) for i in chosen])
             if result is None or result.get("failed"):
                 if result is not None:
                     segmented_ok += 0
@@ -186,8 +169,7 @@ def main() -> None:
         }
         print(f"{digits_count} 位: {summary[str(digits_count)]}")
 
-    print(json.dumps({"model": entry["modelVersion"], "photo": args.photo, "tta": args.tta,
-                      "byDigits": summary},
+    print(json.dumps({"model": entry["modelVersion"], "photo": args.photo, "byDigits": summary},
                      ensure_ascii=False, indent=2))
 
 

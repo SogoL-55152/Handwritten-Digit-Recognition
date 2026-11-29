@@ -93,7 +93,7 @@
 - **没触及失败模式**：混淆计数几乎不动（`4→9` 16→15/18、`7→9` 16→15/11、`3→5` 13→13/9），说明错误不是小幅几何扰动造成的，而是**决策边界型的系统性混淆**——多视角平均只会把同一个错误平均掉一半；
 - **延迟不是否决理由**：每字只多 2.2ms（3 位串 +6.6ms），相对 ~1.5s 的整次请求可忽略。
 
-**处置**：不接入线上。`services/tta.py` 与 `--tta` 仅作为评测工具保留（后续做定向实验可复用），生产推理路径未改。
+**处置**：不接入线上；**实验代码随后已删除**（`services/tta.py`、评测工具的 `--tta`，以及为它做的 `multidigit` 拆分都一并回退），只保留本节结论与数据，避免以后重复试验。生产推理路径始终未改。
 
 ### 附带验证：线上也复现同一个失败模式
 
@@ -116,9 +116,7 @@ cd model-service
 # 官方基线口径：1000 串、两个种子、只测 3 位
 python -I tools/multi_digit_eval.py --samples 1000 --digits 3 --seed 20261129 --model-version w4-task-8-a1
 python -I tools/multi_digit_eval.py --samples 1000 --digits 3 --seed 20261201 --model-version w4-task-8-a1
-# TTA 对照（M1，已否决，保留以便复测）
-python -I tools/multi_digit_eval.py --samples 1000 --digits 3 --tta rot3 --model-version w4-task-8-a1
-python -I tools/multi_digit_eval.py --samples 1000 --digits 3 --tta full5 --model-version w4-task-8-a1
+# TTA 对照（M1）：实验代码已删除，如需复测请从提交 9fb14f2 取回 services/tta.py 与 --tta
 # 全位数扫一遍（含 1/2/4 位）
 python -I tools/multi_digit_eval.py --samples 200
 # 照片域（本轮未测）
