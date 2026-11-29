@@ -44,7 +44,7 @@ test('image controls stay separate from drawing and require explicit recognition
   for (const id of ['drawing-mode', 'image-mode', 'choose-image', 'remove-image', 'import-preview', 'recognize-input']) {
     assert.match(template, new RegExp(`id="${id}"`))
   }
-  assert.match(template, /hidden="\{\{inputKind !== 'drawing'\}\}"/)
+  assert.match(template, /hidden="\{\{inputKind !== 'drawing' \|\| boardFlash\}\}"/)
   assert.match(template, /bindtap="chooseImage"/)
   assert.match(template, /bindtap="removeImage"/)
   assert.match(template, /!imagePath \|\| imageBusy/)
