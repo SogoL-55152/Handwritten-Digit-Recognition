@@ -36,7 +36,7 @@ public class TrainingService {
                                 Long datasetVersionId, Boolean earlyStop, Integer patience,
                                       String trainFrom, java.util.List<String> trainableLayers,
                                       Double augRotate, Double augScale, Double augBrightness,
-                                      Double augBlur, Double augMosaic) {}
+                                      Double augBlur, Double augMosaic, Boolean domainSimulation) {}
     public record TaskView(String id, String status, int attempt, String celeryTaskId, int epochs, int samples,
                            int batchSize, double learningRate, long seed, double photoRatio, boolean useEmnist,
                            String initFrom, String targetModelId, String modelVersion, String artifact, String sha256, Long sizeBytes,
@@ -382,6 +382,8 @@ public class TrainingService {
         params.put("trainFrom", request.trainFrom() == null ? "all" : request.trainFrom());
         params.put("trainableLayers", layers);
         params.put("aug", aug);
+        // 缺省 true（生产档）：老前端不带这个字段时行为与以前完全一致，不会悄悄关掉域模拟。
+        params.put("domainSimulation", request.domainSimulation() == null || request.domainSimulation());
         return params;
     }
 

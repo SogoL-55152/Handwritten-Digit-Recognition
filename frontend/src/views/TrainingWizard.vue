@@ -378,11 +378,15 @@ async function submitTraining() {
       augBlur: Number(config.augBlur) || 0,
       augMosaic: Number(config.augMosaic) || 0,
       trainFrom: config.trainFrom || 'all',
-      trainableLayers: config.trainFrom === 'custom' ? (config.trainableLayers || []) : undefined
+      trainableLayers: config.trainFrom === 'custom' ? (config.trainableLayers || []) : undefined,
+      domainSimulation: Boolean(config.domainSimulation)
     }
     const created = await createTask(state.datasetId, payload, user.getSnapshot())
     state.taskId = created.id
     state.notice = `已提交训练任务 #${created.id}（数据准备在后台进行）`
+    if (config.domainSimulation === false) {
+      state.notice += ' — 本次未启用域模拟，产物仅供冒烟/链路验证，不要用于生产'
+    }
     await loadTasks()
     step.value = 2
   } catch (error) {

@@ -208,6 +208,7 @@ train.phase task=102 attempt=1 prepareMs=16 renderMs=394 trainMs=1380 evalMs=619
 | 重启后端误杀训练 | `scripts/start-all.ps1`：先判"心跳 + 进程都在"，新增 `-RestartWorker` 显式强制重启 |
 | 导出缓存失效 | `TrainingDataExporter.writeManifest` 增写 `declared`，`readManifest` 用 `declared` 比较 |
 | 冷启动固定开销 | `training_tasks._prewarm()`：worker 起来即预载 torch/模型/MNIST 并写 `training:worker:ready`（改后实测 1.47s，只做导入不做计算） |
+| 冒烟训练太慢（新增开关） | `domainSimulation`：向导可关闭"画板/照片域模拟"，训练输入直接用 MNIST 原图。首跑 34s → **17s**、之后 6.5s → **6.3s**；代价是画板域 0.934 → 0.861（跌破红线），因此 `metrics.config.domainSimulation=false` 入库并在详情页标注「不要用于生产」。实测见 `2026-11-28-training-timings.md` §4 |
 
 ### 4.1 一个被抓回来的自伤（记录方法，不藏）
 

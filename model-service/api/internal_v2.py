@@ -125,7 +125,7 @@ def _validate_form(allow_args=()):
 
 TRAINING_FIELDS = {"epochs", "samples", "batchSize", "learningRate", "seed", "photoRatio",
                    "useEmnist", "initFrom", "datasetVersionId", "dataDir", "earlyStop", "patience",
-                   "trainFrom", "trainableLayers", "aug"}
+                   "trainFrom", "trainableLayers", "aug", "domainSimulation"}
 MAX_TASK_ID = 19
 
 
@@ -171,6 +171,8 @@ def _validate_training_params(params):
         return "useEmnist 必须是布尔值"
     if not isinstance(params["earlyStop"], bool):
         return "earlyStop 必须是布尔值"
+    if not isinstance(params["domainSimulation"], bool):
+        return "domainSimulation 必须是布尔值"
     patience = params["patience"]
     if isinstance(patience, bool) or not isinstance(patience, int) or not 1 <= patience <= 10:
         return "patience 必须在 1..10"

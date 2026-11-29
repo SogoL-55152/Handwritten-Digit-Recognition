@@ -395,6 +395,30 @@ class StreamingRenderer:
         return self.skipped
 
 
+class _StaticInputs:
+    """关闭域模拟时的输入容器：接口与 StreamingRenderer 一致，但不渲染、不写缓存。
+
+    用于"只要一条能跑通的链路/冒烟模型"的场景：训练输入直接用 MNIST 原图，
+    只做线上同源的归一化（raw_inputs）。因为完全不碰 train_*.npz，
+    与"开启域模拟"的缓存天然不会串档，不需要在缓存 key 里再加维度。
+    """
+
+    def __init__(self, inputs: np.ndarray):
+        self.inputs = inputs
+        self.done = np.ones(len(inputs), dtype=bool)
+        self.skipped = 0
+        self.cache_file = None
+
+    def start(self, order):
+        return None
+
+    def wait(self, indices):
+        return None
+
+    def finish(self) -> int:
+        return self.skipped
+
+
 def _render_indices(images, indices, seed, photo_ratio, aug):
     rng = np.random.default_rng(seed)
     rows = np.zeros((len(indices), 1, 28, 28), dtype=np.float32)
@@ -723,7 +747,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
         on_epoch: "callable | None" = None, extra_dir: Path | None = None,
         early_stop: bool = False, patience: int = 3,
         trainable_layers: "list[str] | None" = None, aug: "dict | None" = None,
-        on_progress: "callable | None" = None) -> dict:
+        on_progress: "callable | None" = None, domain_simulation: bool = True) -> dict:
     """on_epoch(metrics) 在每轮评估后被调用，用于把实时指标推给上层；回调异常不影响训练。"""
     run_started = time.perf_counter()
     import torch
@@ -786,26 +810,35 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
         _save_cached(cache_file, rendered, lost)
         return rendered, lost
 
-    train_key = _render_key({"kind": "train", "n": int(len(train_images)), "seed": int(config.seed),
-                             "photo": float(config.photo_ratio), "aug": aug, "scheme": "stream-v2"})
-    renderer = StreamingRenderer(train_images, config.seed, config.photo_ratio, aug,
-                                 cache_root / f"train_{train_key}.npz",
-                                 lambda done, total: report("train", done, total), workers)
     render_started = time.perf_counter()
-    render_cache_hit = bool(renderer.done.all())
-    train_inputs = renderer.inputs
-    skipped = 0
-    if (workers > 1 and not bool(renderer.done.all()) and len(train_images) >= 2000):
-        render_order = np.arange(len(train_images))
-        rendered, lost = _render_with_processes(train_images, render_order, config.seed,
-                                                config.photo_ratio, aug, workers,
-                                                renderer.cache_file,
-                                                lambda done, total: report("train", done, total))
+    if domain_simulation:
+        train_key = _render_key({"kind": "train", "n": int(len(train_images)), "seed": int(config.seed),
+                                 "photo": float(config.photo_ratio), "aug": aug, "scheme": "stream-v2"})
         renderer = StreamingRenderer(train_images, config.seed, config.photo_ratio, aug,
-                                     renderer.cache_file,
+                                     cache_root / f"train_{train_key}.npz",
                                      lambda done, total: report("train", done, total), workers)
+        render_cache_hit = bool(renderer.done.all())
         train_inputs = renderer.inputs
-        skipped = lost
+        skipped = 0
+        if (workers > 1 and not bool(renderer.done.all()) and len(train_images) >= 2000):
+            render_order = np.arange(len(train_images))
+            rendered, lost = _render_with_processes(train_images, render_order, config.seed,
+                                                    config.photo_ratio, aug, workers,
+                                                    renderer.cache_file,
+                                                    lambda done, total: report("train", done, total))
+            renderer = StreamingRenderer(train_images, config.seed, config.photo_ratio, aug,
+                                         renderer.cache_file,
+                                         lambda done, total: report("train", done, total), workers)
+            train_inputs = renderer.inputs
+            skipped = lost
+    else:
+        # 关闭域模拟：训练输入直接取 MNIST 原图（只做线上同源的归一化），不做画板/照片重绘。
+        # 这条路径只适合冒烟/链路验证：模型没见过真实画板与照片，不能当生产模型。
+        renderer = _StaticInputs(raw_inputs(train_images))
+        render_cache_hit = False
+        train_inputs = renderer.inputs
+        skipped = 0
+        report("train", 1, 1)
     extra_count = 0
     if extra_dir is not None:
         # 数据集版本里的样本已是真实画板/照片，接近线上输入，不再叠加照片模拟
@@ -821,7 +854,8 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
     raw_test = raw_inputs(test_images)
     render_seconds = time.perf_counter() - render_started
     _log_phase("render", render_seconds * 1000, cacheHit=render_cache_hit,
-               samples=int(len(train_inputs)), workers=int(workers))
+               samples=int(len(train_inputs)), workers=int(workers),
+               domain="simulated" if domain_simulation else "raw")
 
     model = DigitCNN()
     if init is not None:
@@ -960,6 +994,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
                    "learning_rate": config.learning_rate, "seed": config.seed,
                    "photo_ratio": config.photo_ratio,
                    "augment": aug or {},
+                   "domainSimulation": bool(domain_simulation),
                    "emnist": str(emnist_zip) if emnist_zip else None,
                    "initialized_from": str(init) if init else None},
         "samples_rendered": int(len(train_inputs) - skipped),
@@ -1002,10 +1037,13 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=20261107)
     parser.add_argument("--photo-ratio", type=float, default=0.5)
     parser.add_argument("--threads", type=int)
+    parser.add_argument("--no-domain-simulation", action="store_true",
+                        help="关闭画板/照片域模拟，直接用 MNIST 原图（仅适合冒烟/链路验证）")
     args = parser.parse_args(argv)
     config = CanvasAugConfig(epochs=args.epochs, samples=args.samples, batch=args.batch,
                              learning_rate=args.learning_rate, seed=args.seed, photo_ratio=args.photo_ratio)
-    metrics = run(config, args.data_dir, args.output_dir, args.init, args.threads, args.emnist_zip)
+    metrics = run(config, args.data_dir, args.output_dir, args.init, args.threads, args.emnist_zip,
+                  domain_simulation=not args.no_domain_simulation)
     print(json.dumps({"output": str(args.output_dir), "metrics": metrics["after"]}, ensure_ascii=False))
     return 0
 

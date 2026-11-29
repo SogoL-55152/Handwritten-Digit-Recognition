@@ -305,6 +305,7 @@ def train_one(task_id, attempt, params, timings=None):
                       on_epoch=report_epoch, extra_dir=extra_dir,
                       early_stop=bool(params.get("earlyStop")), patience=int(params.get("patience") or 3),
                       trainable_layers=params.get("trainableLayers"), aug=params.get("aug"),
+                      domain_simulation=bool(params.get("domainSimulation", True)),
                       on_progress=lambda stage, done, total: notify_progress(
                           task_id, int(done * (85 if stage == "train" else 15) / max(1, total))
                           + (0 if stage == "train" else 85)))

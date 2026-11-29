@@ -17,6 +17,13 @@ export const PARAM_SCHEMA = [
         options: { from: 'datasetVersions' }
       },
       {
+        key: 'domainSimulation',
+        label: '域模拟',
+        widget: 'switch',
+        help: '开启：把数字重画成画板/照片风格再训练（生产模型必须开）。关闭：直接用 MNIST 原图，出图几乎不耗时，但模型不能用于生产。',
+        detail: '作用：决定训练输入从哪来。\n开启：把每张 MNIST 数字重画到 280~360px 的画板/纸面里，再走线上同源预处理——这是模型能认真实手写与拍照的前提，代价是每张约 11.7ms（1 万样本冷缓存约 25 秒）。\n关闭：直接用 28×28 原图，出图约 0.1 秒，适合跑通链路、调超参、做冒烟模型；画板与照片域准确率会明显低于生产模型，不要用于生产。\n注意：关闭后「照片增广」与各项增广强度不生效；评估用的画板/照片测评集仍会生成，所以两域指标照常可看。',
+      },
+      {
         key: 'augRotate',
         label: '旋转增强',
         widget: 'slider',
@@ -24,7 +31,8 @@ export const PARAM_SCHEMA = [
         max: 1,
         step: 0.1,
         help: '随机旋转，强度 1 约等于 ±20°。',
-        detail: '作用：训练时随机旋转输入，模拟书写倾斜。\n常规：0.3~0.5；数据本身已很规整可降到 0。\n注意：过大（>0.8）会让 6/9、2/7 这类数字混淆。'
+        detail: '作用：训练时随机旋转输入，模拟书写倾斜。\n常规：0.3~0.5；数据本身已很规整可降到 0。\n注意：过大（>0.8）会让 6/9、2/7 这类数字混淆。',
+        dependsOn: { key: 'domainSimulation', equals: true }
       },
       {
         key: 'augScale',
@@ -34,7 +42,8 @@ export const PARAM_SCHEMA = [
         max: 1,
         step: 0.1,
         help: '随机放大/缩小，强度 1 约等于 ±20%。',
-        detail: '作用：模拟离镜头远近、字写大或写小。\n常规：0.2~0.4。'
+        detail: '作用：模拟离镜头远近、字写大或写小。\n常规：0.2~0.4。',
+        dependsOn: { key: 'domainSimulation', equals: true }
       },
       {
         key: 'augBrightness',
@@ -44,7 +53,8 @@ export const PARAM_SCHEMA = [
         max: 1,
         step: 0.1,
         help: '随机变亮/变暗，模拟光照差异。',
-        detail: '作用：模拟拍照时光线不均或偏暗。\n常规：照片数据 0.3~0.6；画板数据 0。'
+        detail: '作用：模拟拍照时光线不均或偏暗。\n常规：照片数据 0.3~0.6；画板数据 0。',
+        dependsOn: { key: 'domainSimulation', equals: true }
       },
       {
         key: 'augBlur',
@@ -54,7 +64,8 @@ export const PARAM_SCHEMA = [
         max: 1,
         step: 0.1,
         help: '按概率加高斯模糊，模拟失焦。',
-        detail: '作用：模拟拍照失焦、低分辨率。\n常规：0.2~0.4；画板数据可设 0。'
+        detail: '作用：模拟拍照失焦、低分辨率。\n常规：0.2~0.4；画板数据可设 0。',
+        dependsOn: { key: 'domainSimulation', equals: true }
       },
       {
         key: 'augMosaic',
@@ -64,7 +75,8 @@ export const PARAM_SCHEMA = [
         max: 1,
         step: 0.1,
         help: '按概率做块状降采样，模拟低清/压缩。',
-        detail: '作用：把图像做成块状像素化，迫使模型不依赖细节笔画；对低清摄像头、强压缩图片有帮助。\n常规：0.1~0.3；设太高会明显掉准确率。\n注意：这是「模拟劣化」，不是遮挡，慎用超过 0.5。'
+        detail: '作用：把图像做成块状像素化，迫使模型不依赖细节笔画；对低清摄像头、强压缩图片有帮助。\n常规：0.1~0.3；设太高会明显掉准确率。\n注意：这是「模拟劣化」，不是遮挡，慎用超过 0.5。',
+        dependsOn: { key: 'domainSimulation', equals: true }
       }
     ]
   },
@@ -123,6 +135,7 @@ export const PARAM_SCHEMA = [
         step: 0.1,
         help: '每轮有多少比例样本做照片风格模拟，提升拍照场景鲁棒性。',
         detail: '作用：每轮有多少比例的样本做「照片风格模拟」（光照、噪声、模糊），提升拍照场景鲁棒性。\n常规：画板为主用 0.3；拍照为主用 0.6~0.8；纯印刷体可设 0。\n注意：过高会让画板场景掉点。',
+        dependsOn: { key: 'domainSimulation', equals: true }
       },
       {
         key: 'batchSize',
@@ -244,6 +257,7 @@ export const PARAM_SCHEMA = [
 export function defaultConfig() {
   return {
     datasetVersionId: null,
+    domainSimulation: true,
     augRotate: 0.3,
     augScale: 0.2,
     augBrightness: 0,

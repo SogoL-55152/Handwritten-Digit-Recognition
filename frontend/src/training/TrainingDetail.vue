@@ -27,6 +27,7 @@ const timings = computed(() => {
     prepareCacheHit: raw.prepareCacheHit === true
   }
 })
+const domainOff = computed(() => props.task?.metrics?.config?.domainSimulation === false)
 </script>
 
 <template>
@@ -44,6 +45,10 @@ const timings = computed(() => {
       训练集：内置样本 {{ detail.composition.rendered ?? '—' }} 条
       <template v-if="detail.composition.extraSamples"> ＋ 数据集版本 {{ detail.composition.extraSamples }} 条</template>
       <template v-if="detail.composition.unusable"> （跳过不可用 {{ detail.composition.unusable }} 条）</template>
+    </p>
+
+    <p v-if="domainOff" class="hint-banner">
+      ⚠ 本次训练未启用域模拟（训练输入直接用 MNIST 原图）：画板/照片域指标不代表生产可用性，产物不要用于生产。
     </p>
 
     <div v-if="timings" class="duration-block">

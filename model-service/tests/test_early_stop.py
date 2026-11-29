@@ -14,6 +14,7 @@ def params(**overrides):
         "dataDir": None, "earlyStop": False, "patience": 3,
         "trainFrom": "all", "trainableLayers": ["conv1", "conv2", "fc1", "fc2"],
         "aug": {"rotate": 0.3, "scale": 0, "brightness": 0, "blur": 0, "mosaic": 0},
+        "domainSimulation": True,
     }
     base.update(overrides)
     return base
@@ -37,3 +38,21 @@ def test_run_accepts_early_stop_arguments():
     assert "patience" in signature.parameters
     assert signature.parameters["early_stop"].default is False
     assert signature.parameters["patience"].default == 3
+
+
+def test_domain_simulation_switch_validation():
+    """域模拟开关：默认档必须保持开启（生产档），非法值要被拒。"""
+    assert _validate_training_params(params()) is None
+    assert _validate_training_params(params(domainSimulation=False)) is None
+    assert "domainSimulation" in _validate_training_params(params(domainSimulation="off"))
+    assert "domainSimulation" in _validate_training_params(params(domainSimulation=None))
+    # 字段集合是严格相等的：漏字段必须报错，避免"以为关了其实没关"
+    missing = params()
+    missing.pop("domainSimulation")
+    assert _validate_training_params(missing) is not None
+
+
+def test_run_defaults_to_domain_simulation_on():
+    signature = inspect.signature(run)
+    assert "domain_simulation" in signature.parameters
+    assert signature.parameters["domain_simulation"].default is True
