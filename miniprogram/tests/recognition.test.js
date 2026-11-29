@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const { test, afterEach } = require('node:test')
 const vm = require('node:vm')
-const { createRequestId, validWorkspace, validateResult } = require('../utils/recognition')
+const { createRequestId, singleQuery, validWorkspace, validateResult } = require('../utils/recognition')
 
 const NATIVE_ID = '00010203-0405-4607-8809-0a0b0c0d0e0f'
 const SERVER_ID = 'f81d4fae-7dec-4a0d-a765-00a0c91e6bf6'
@@ -340,8 +340,13 @@ test('request IDs never depend on Math.random or timestamps', async (t) => {
   await assert.rejects(createRequestId(), /请重试/)
 })
 
+test('single query adds the enhance flag only for the image path', () => {
+  assert.equal(singleQuery(false), '')
+  assert.equal(singleQuery(true), '?enhance=true')
+})
+
 test('workspace and recognition result validation retain their contract and exports', () => {
-  assert.deepEqual(Object.keys(require('../utils/recognition')).sort(), ['createRequestId', 'multiQuery', 'validWorkspace', 'validateMultiResult', 'validateResult'])
+  assert.deepEqual(Object.keys(require('../utils/recognition')).sort(), ['createRequestId', 'multiQuery', 'singleQuery', 'validWorkspace', 'validateMultiResult', 'validateResult'])
   const workspace = { id: '9007199254741001', name: '', role: 'OWNER', status: 'ACTIVE' }
   assert.equal(validWorkspace(workspace), true)
   assert.equal(validWorkspace({ ...workspace, role: 'VIEWER' }), false)

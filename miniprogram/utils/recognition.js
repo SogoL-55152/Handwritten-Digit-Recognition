@@ -117,6 +117,11 @@ function multiQuery(maxDigits, enhance) {
   return `?maxDigits=${encodeURIComponent(maxDigits)}${enhance ? '&enhance=true' : ''}`
 }
 
+/** 单字接口查询串：图片导入路径带 enhance=true（与网页端一致；画板路径不带）。 */
+function singleQuery(enhance) {
+  return enhance ? '?enhance=true' : ''
+}
+
 function validMultiDigit(item) {
   return !!(item && Number.isInteger(item.digit) && item.digit >= 0 && item.digit <= 9 &&
     Number.isFinite(item.confidence) && item.confidence >= 0 && item.confidence <= 1)
@@ -142,4 +147,4 @@ function validateMultiResult(result, requestId) {
   return { ...result, digits, lowCount: digits.filter((item) => item.low).length }
 }
 
-module.exports = { createRequestId, validWorkspace, validateResult, multiQuery, validateMultiResult }
+module.exports = { createRequestId, validWorkspace, validateResult, multiQuery, singleQuery, validateMultiResult }

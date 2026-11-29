@@ -4,8 +4,15 @@ const {
   readSession, clearSession, verifySession, snapshot, isSessionCurrent,
   isWorkspaceCurrent, selectWorkspace, subscribe
 } = require('../../utils/session')
-const { createRequestId, validWorkspace, validateResult, multiQuery, validateMultiResult } = require('../../utils/recognition')
+const { createRequestId, validWorkspace, validateResult, multiQuery, singleQuery, validateMultiResult } = require('../../utils/recognition')
 const { chooseAlbumImage, validateImage } = require('../../utils/image-import')
+const {
+  readConsent, writeConsent, validateFeedbackLabel, validateMultiLabel,
+  buildFeedbackForm, buildMultiFeedbackForm, feedbackMessage
+} = require('../../utils/feedback')
+
+const FEEDBACK_LABELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+const EMPTY_FEEDBACK = { busy: false, error: '', message: '', sentFor: null, wrongOpen: false, labelText: '' }
 
 Page({
   data: {
@@ -14,7 +21,9 @@ Page({
     workspaces: [], workspaceIndex: -1, workspace: null, workspaceReady: false, spaceLoading: false,
     hasInk: false, recognizing: false, recognitionError: '', result: null,
     inputKind: 'drawing', imagePath: '', imageInfo: null, imageBusy: false, imageError: '',
-    multiEnabled: false, multiDigits: 3, multiBusy: false, multiResult: null, multiError: ''
+    multiEnabled: false, multiDigits: 3, multiBusy: false, multiResult: null, multiError: '',
+    consentGiven: false, feedbackLabels: FEEDBACK_LABELS,
+    feedback: { ...EMPTY_FEEDBACK }, multiFeedback: { ...EMPTY_FEEDBACK }
   },
 
   async onShow() {
@@ -39,7 +48,7 @@ Page({
     })
     const runtime = getRuntime()
     this.setData({ authorized: false, user: null, workspaces: [], workspace: null, workspaceReady: false, error: '', loading: true,
-      pilot: runtime.mode === 'pilot', configurationError: runtime.error })
+      pilot: runtime.mode === 'pilot', configurationError: runtime.error, consentGiven: readConsent() })
     const candidate = readSession()
     if (!runtime.networkAllowed) { this.setData({ loading: false }); return }
     if (!candidate) {
@@ -257,8 +266,12 @@ Page({
     this._requestIdTask = null
     if (this._upload) this._upload.abort()
     this._upload = null
+    if (this._feedbackUpload) this._feedbackUpload.abort()
+    this._feedbackUpload = null
+    this._submitted = null
     if (this._active) this.setData({ recognizing: false, result: null, recognitionError: '',
-      multiBusy: false, multiResult: null, multiError: '' })
+      multiBusy: false, multiResult: null, multiError: '',
+      feedback: { ...EMPTY_FEEDBACK }, multiFeedback: { ...EMPTY_FEEDBACK } })
   },
 
   /** 主按钮：按多位数开关决定走单字还是整串识别。 */
@@ -299,12 +312,16 @@ Page({
       const requestId = await this._requestIdTask
       if (!current()) return
       this._upload = upload({
-        url: `/api/v2/workspaces/${encodeURIComponent(saved.workspaceId)}/recognitions`,
+        url: `/api/v2/workspaces/${encodeURIComponent(saved.workspaceId)}/recognitions` +
+          singleQuery(kind === 'image'),
         filePath: image.filePath, formData: { source: 'MINIPROGRAM' },
         header: { 'Idempotency-Key': requestId }, snapshot: saved, isCurrent: current
       })
       const result = await this._upload
-      if (current()) this.setData({ result: validateResult(result, requestId) })
+      if (!current()) return
+      const validated = validateResult(result, requestId)
+      this._submitted = { filePath: image.filePath, result: validated, kind: 'single' }
+      this.setData({ result: validated })
     } catch (error) {
       if (current() && !error.stale && !error.aborted) this.setData({ recognitionError:
         error.code === 422 ? '无法可靠识别该输入，请更换图片或重新书写单个数字。' :
@@ -365,7 +382,10 @@ Page({
         header: { 'Idempotency-Key': requestId }, snapshot: saved, isCurrent: current
       })
       const result = await this._upload
-      if (current()) this.setData({ multiResult: validateMultiResult(result, requestId) })
+      if (!current()) return
+      const validated = validateMultiResult(result, requestId)
+      this._submitted = { filePath: image.filePath, result: validated, kind: 'multi' }
+      this.setData({ multiResult: validated })
     } catch (error) {
       if (current() && !error.stale && !error.aborted) this.setData({ multiError:
         error.code === 422 ? '无法可靠识别这串数字，请减少位数后重试。' :
@@ -378,6 +398,133 @@ Page({
   openAccount() { wx.navigateTo({ url: '/pages/account/account' }) },
   openHelp() { wx.navigateTo({ url: '/pages/help/help' }) },
   openPrivacy() { wx.navigateTo({ url: '/pages/privacy/privacy' }) },
+  openHistory() { wx.navigateTo({ url: '/pages/history/history' }) },
+
+  onConsentChange(event) {
+    if (!this._active) return
+    const value = !!event.detail.value
+    writeConsent(value)
+    this.setData({ consentGiven: value, feedback: { ...this.data.feedback, error: '' }, multiFeedback: { ...this.data.multiFeedback, error: '' } })
+  },
+
+  /** 单字反馈：确认模型判对。 */
+  confirmSingle() {
+    const submitted = this._submitted
+    if (!this._active || !submitted || submitted.kind !== 'single' ||
+        typeof submitted.result.digit !== 'number') return
+    this.submitFeedback(submitted.result.digit)
+  },
+  openWrongGrid() {
+    if (!this._active || !this._submitted || this._submitted.kind !== 'single') return
+    this.setData({ feedback: { ...this.data.feedback, wrongOpen: !this.data.feedback.wrongOpen, error: '' } })
+  },
+  pickWrong(event) {
+    const label = Number(event.currentTarget.dataset.label)
+    if (!Number.isInteger(label)) return
+    this.submitFeedback(label)
+  },
+  skipSingleFeedback() {
+    const submitted = this._submitted
+    if (!submitted || submitted.kind !== 'single') return
+    this.setData({ feedback: { ...EMPTY_FEEDBACK, sentFor: submitted.result.requestId } })
+  },
+
+  /** 多位反馈：确认整串或自行输入正确串。 */
+  confirmMulti() {
+    const submitted = this._submitted
+    if (!this._active || !submitted || submitted.kind !== 'multi') return
+    this.submitMultiFeedback(submitted.result.text)
+  },
+  openMultiCorrect() {
+    if (!this._active || !this._submitted || this._submitted.kind !== 'multi') return
+    this.setData({ multiFeedback: { ...this.data.multiFeedback, wrongOpen: !this.data.multiFeedback.wrongOpen, error: '' } })
+  },
+  onMultiLabelInput(event) {
+    if (!this._active) return
+    this.setData({ multiFeedback: { ...this.data.multiFeedback, labelText: event.detail.value, error: '' } })
+  },
+  submitMultiCorrect() {
+    const submitted = this._submitted
+    if (!this._active || !submitted || submitted.kind !== 'multi') return
+    const invalid = validateMultiLabel(this.data.multiFeedback.labelText)
+    if (invalid) { this.setData({ multiFeedback: { ...this.data.multiFeedback, error: invalid } }); return }
+    this.submitMultiFeedback(this.data.multiFeedback.labelText)
+  },
+  skipMultiFeedback() {
+    const submitted = this._submitted
+    if (!submitted || submitted.kind !== 'multi') return
+    this.setData({ multiFeedback: { ...EMPTY_FEEDBACK, sentFor: submitted.result.requestId } })
+  },
+
+  async submitFeedback(label) {
+    const submitted = this._submitted
+    if (!this._active || !this.data.authorized || !this.data.workspaceReady ||
+        !getApp().globalData.verified || !submitted || submitted.kind !== 'single') return
+    const invalid = validateFeedbackLabel(label)
+    if (invalid) { this.setData({ feedback: { ...this.data.feedback, error: invalid } }); return }
+    if (!this.data.consentGiven) {
+      this.setData({ feedback: { ...this.data.feedback, error: '请先勾选同意，才会保存这张图片。' } })
+      return
+    }
+    const saved = snapshot()
+    const operation = this._recognitionOperation
+    const current = () => this._active && operation === this._recognitionOperation &&
+      isWorkspaceCurrent(saved) && this._submitted === submitted
+    if (this.data.feedback.busy) return
+    this.setData({ feedback: { ...this.data.feedback, busy: true, error: '' } })
+    try {
+      this._feedbackUpload = upload({
+        url: `/api/v2/workspaces/${encodeURIComponent(saved.workspaceId)}/collected-samples`,
+        filePath: submitted.filePath,
+        formData: buildFeedbackForm({ label, consent: true, result: submitted.result, source: 'MINIPROGRAM' }),
+        snapshot: saved, isCurrent: current
+      })
+      const response = await this._feedbackUpload
+      if (!current()) return
+      this.setData({ feedback: {
+        ...EMPTY_FEEDBACK, message: feedbackMessage(response), sentFor: submitted.result.requestId, wrongOpen: false
+      } })
+    } catch (error) {
+      if (current() && !error.stale && !error.aborted) this.setData({ feedback: { ...this.data.feedback, busy: false, error: error.message } })
+    } finally {
+      if (this._active && this._feedbackUpload) { this._feedbackUpload = null; this.setData({ feedback: { ...this.data.feedback, busy: false } }) }
+    }
+  },
+
+  async submitMultiFeedback(labelText) {
+    const submitted = this._submitted
+    if (!this._active || !this.data.authorized || !this.data.workspaceReady ||
+        !getApp().globalData.verified || !submitted || submitted.kind !== 'multi') return
+    const invalid = validateMultiLabel(labelText)
+    if (invalid) { this.setData({ multiFeedback: { ...this.data.multiFeedback, error: invalid } }); return }
+    if (!this.data.consentGiven) {
+      this.setData({ multiFeedback: { ...this.data.multiFeedback, error: '请先勾选同意，才会保存这张图片。' } })
+      return
+    }
+    const saved = snapshot()
+    const operation = this._recognitionOperation
+    const current = () => this._active && operation === this._recognitionOperation &&
+      isWorkspaceCurrent(saved) && this._submitted === submitted
+    if (this.data.multiFeedback.busy) return
+    this.setData({ multiFeedback: { ...this.data.multiFeedback, busy: true, error: '' } })
+    try {
+      this._feedbackUpload = upload({
+        url: `/api/v2/workspaces/${encodeURIComponent(saved.workspaceId)}/collected-samples`,
+        filePath: submitted.filePath,
+        formData: buildMultiFeedbackForm({ labelText, consent: true, result: submitted.result, source: 'MINIPROGRAM' }),
+        snapshot: saved, isCurrent: current
+      })
+      const response = await this._feedbackUpload
+      if (!current()) return
+      this.setData({ multiFeedback: {
+        ...EMPTY_FEEDBACK, message: feedbackMessage(response), sentFor: submitted.result.requestId, wrongOpen: false
+      } })
+    } catch (error) {
+      if (current() && !error.stale && !error.aborted) this.setData({ multiFeedback: { ...this.data.multiFeedback, busy: false, error: error.message } })
+    } finally {
+      if (this._active && this._feedbackUpload) { this._feedbackUpload = null; this.setData({ multiFeedback: { ...this.data.multiFeedback, busy: false } }) }
+    }
+  },
 
   logout() {
     const saved = snapshot()

@@ -7,7 +7,7 @@ const read = path => readFileSync(join(root, path), 'utf8')
 
 test('app has only account business and support pages, never anonymous drawing', () => {
   const pages = JSON.parse(read('app.json')).pages
-  assert.deepEqual(pages, ['pages/login/login', 'pages/index/index', 'pages/register/register', 'pages/account/account', 'pages/help/help', 'pages/privacy/privacy'])
+  assert.deepEqual(pages, ['pages/login/login', 'pages/index/index', 'pages/register/register', 'pages/account/account', 'pages/history/history', 'pages/help/help', 'pages/privacy/privacy'])
   for (const page of pages) for (const ext of ['js', 'json', 'wxml', 'wxss']) assert.ok(existsSync(join(root, `${page}.${ext}`)))
   assert.ok(existsSync(join(root, 'components/drawing-board/drawing-board.js')))
   assert.equal(existsSync(join(root, 'pages/drawing-prototype/drawing-prototype.js')), false)

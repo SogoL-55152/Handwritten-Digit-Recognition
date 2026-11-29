@@ -874,7 +874,7 @@ for (const jpeg of [false, true]) {
     assert.equal(upload.name, 'image')
     assert.deepEqual(upload.formData, { source: 'MINIPROGRAM' })
     assert.equal(upload.header.Authorization, 'Bearer token-A')
-    assert.ok(upload.url.endsWith(`/workspaces/${spaces[0].id}/recognitions`))
+    assert.ok(upload.url.endsWith(`/workspaces/${spaces[0].id}/recognitions?enhance=true`))
     success(upload, resultFor(upload))
     await pending
     assert.equal(index.data.result.digit, 7)

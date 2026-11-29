@@ -1,0 +1,44 @@
+<view class="history-page">
+  <view wx:if="{{configurationError}}" class="notice error">{{configurationError}}</view>
+  <view wx:if="{{error}}" class="notice error">{{error}}</view>
+
+  <view wx:if="{{loading}}" class="notice">正在加载识别历史…</view>
+
+  <block wx:elif="{{!items.length}}">
+    <view class="empty">还没有识别记录。去画板写一个数字吧。</view>
+    <button class="button primary" bindtap="openIndex">去识别</button>
+  </block>
+
+  <view wx:else class="history-list">
+    <view wx:for="{{items}}" wx:key="id" class="history-row {{selectedId === item.id ? 'selected' : ''}}"
+          data-id="{{item.id}}" bindtap="onSelect">
+      <view class="row-main">
+        <text class="row-label">{{item.label}}</text>
+        <text class="row-meta">{{item.createdAt}}</text>
+      </view>
+      <view class="row-sub">
+        <text class="status {{item.failed ? 'status-failed' : (item.rejected ? 'status-rejected' : 'status-ok')}}">
+          {{item.failed ? '失败' : (item.rejected ? '已拒识' : (item.accepted ? '已接受' : '已返回'))}}
+        </text>
+        <text wx:if="{{item.confidencePercent}}" class="row-conf">置信度 {{item.confidencePercent}}%</text>
+        <text wx:if="{{item.failureCode}}" class="row-fail">{{item.failureCode}}</text>
+      </view>
+
+      <view wx:if="{{selectedId === item.id}}" class="detail" catchtap="noop">
+        <view wx:if="{{detailLoading}}" class="notice">正在加载详情…</view>
+        <view wx:elif="{{detailError}}" class="notice error">{{detailError}}</view>
+        <block wx:else>
+          <view wx:if="{{detail}}" class="detail-grid">
+            <text>模型版本</text><text>{{detail.modelVersion || '—'}}</text>
+            <text>预处理版本</text><text>{{detail.preprocessVersion || '—'}}</text>
+            <text>来源</text><text>{{detail.source || '—'}}</text>
+            <text>处理耗时</text><text>{{detail.processingMs == null ? '—' : detail.processingMs + ' ms'}}</text>
+            <text>记录时间</text><text>{{detail.createdAt || '—'}}</text>
+          </view>
+          <image wx:if="{{imageUrl}}" class="detail-image" src="{{imageUrl}}" mode="widthFix" />
+          <view wx:elif="{{imageError}}" class="muted">{{imageError}}</view>
+        </block>
+      </view>
+    </view>
+  </view>
+</view>

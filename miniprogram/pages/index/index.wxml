@@ -47,6 +47,10 @@
           <view class="note">最多 {{multiDigits}} 位数字</view>
         </picker>
       </view>
+      <view class="consent-row">
+        <switch id="consent-switch" checked="{{consentGiven}}" bindchange="onConsentChange" />
+        <view class="note">同意把识别图片与我的标注用于模型评估与改进（可随时取消）</view>
+      </view>
       <view class="note" wx:if="{{multiEnabled}}">先在画板写 1–4 个间隔的数字，或导入这样的图片，再点下方的多位数识别。</view>
       <button id="recognize-input" class="recognize" bindtap="recognizePrimary"
               loading="{{recognizing || multiBusy}}"
@@ -64,13 +68,43 @@
         </view>
         <view class="note" wx:if="{{multiResult.lowCount}}">有 {{multiResult.lowCount}} 位置信度低于 90%，建议重写。</view>
         <view class="note">记录 #{{multiResult.recognitionId}} · 模型 {{multiResult.modelVersion}}</view>
+        <view class="feedback" wx:if="{{multiFeedback.sentFor !== multiResult.requestId}}">
+          <view class="feedback-question">这串数字识别对了吗？</view>
+          <view class="feedback-actions">
+            <button class="mini primary" disabled="{{multiFeedback.busy}}" bindtap="confirmMulti">✓ 对</button>
+            <button class="mini" disabled="{{multiFeedback.busy}}" bindtap="openMultiCorrect">✗ 不对</button>
+            <button class="mini" disabled="{{multiFeedback.busy}}" bindtap="skipMultiFeedback">跳过</button>
+          </view>
+          <view wx:if="{{multiFeedback.wrongOpen}}" class="feedback-correct">
+            <input class="label-input" value="{{multiFeedback.labelText}}" maxlength="4" type="number"
+                   placeholder="实际写的数字串" bindinput="onMultiLabelInput" />
+            <button class="mini primary" disabled="{{multiFeedback.busy || !multiFeedback.labelText}}" bindtap="submitMultiCorrect">提交标注</button>
+          </view>
+          <view wx:if="{{multiFeedback.error}}" class="error">{{multiFeedback.error}}</view>
+        </view>
+        <view wx:if="{{multiFeedback.message}}" class="note">{{multiFeedback.message}}</view>
       </view>
       <view class="card result" wx:if="{{result}}">
         <view class="welcome">识别数字：{{result.digit}}</view>
         <view>置信度：{{result.confidencePercent}}%</view>
         <view>耗时：{{result.processingMs}} ms</view>
         <view class="note">置信度是本次预测的评分，不是整体准确率。</view>
+        <view class="feedback" wx:if="{{feedback.sentFor !== result.requestId}}">
+          <view class="feedback-question">识别对了吗？</view>
+          <view class="feedback-actions" wx:if="{{!feedback.wrongOpen}}">
+            <button class="mini primary" disabled="{{feedback.busy}}" bindtap="confirmSingle">✓ 对，就是 {{result.digit}}</button>
+            <button class="mini" disabled="{{feedback.busy}}" bindtap="openWrongGrid">✗ 不对</button>
+            <button class="mini" disabled="{{feedback.busy}}" bindtap="skipSingleFeedback">跳过</button>
+          </view>
+          <view wx:else class="label-grid">
+            <button wx:for="{{feedbackLabels}}" wx:key="*this" class="mini label-cell" disabled="{{feedback.busy}}"
+                    data-label="{{item}}" bindtap="pickWrong">{{item}}</button>
+          </view>
+          <view wx:if="{{feedback.error}}" class="error">{{feedback.error}}</view>
+        </view>
+        <view wx:if="{{feedback.message}}" class="note">{{feedback.message}}</view>
       </view>
+      <button class="history-link" bindtap="openHistory">查看识别历史</button>
     </view>
   </view>
 </view>

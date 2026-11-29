@@ -4,6 +4,7 @@
     "pages/index/index",
     "pages/register/register",
     "pages/account/account",
+    "pages/history/history",
     "pages/help/help",
     "pages/privacy/privacy"
   ],

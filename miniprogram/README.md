@@ -1,6 +1,6 @@
 # miniprogram — 微信小程序
 
-同平台账号注册/登录、个人空间手写或导入图片识别、改密/退出、帮助与隐私说明。普通 USER / MEMBER 可以使用，不要求管理员。**免登录W1画板已取消**，识别必须先登录；共用Canvas组件和识别功能保留。无历史CRUD、私有资产或训练功能，无需先在PC注册。
+同平台账号注册/登录、个人空间手写或导入图片识别、识别结果标注反馈（对/错/跳过+同意，与网页端同契约）、识别历史（列表/详情/原图）、改密/退出、帮助与隐私说明。普通 USER / MEMBER 可以使用，不要求管理员。**免登录W1画板已取消**，识别必须先登录；共用Canvas组件和识别功能保留。无数据集、私有资产或训练功能，无需先在PC注册。
 
 ## 导入图片（本地候选）
 
@@ -62,13 +62,16 @@ Python接受策略未通过时，Java返回422 `UNRECOGNIZED_INPUT`，小程序�
 | `pages/register/register` | 同 `/api/v2/auth/register` 注册，确认密码只本地校验，用户输入试用注册码，不缓存 |
 | `pages/account/account` | 重新 `/me` 核验，修改密码、退出，找回/删除联系说明 |
 | `pages/help/help`、`pages/privacy/privacy` | 无需会话与网络的只读说明；维护者/联系方式/版本未配置时如实显示 |
+| `pages/history/history` | 识别历史：最近列表（单字/多位、失败/拒识如实标注）、点击展开详情与原图；原图缺失时 404 如实提示 |
 | `config/public.js`、`config/runtime.js` | 公开配置模板、微信环境判定与 fail-closed 域名校验 |
-| `pages/index/index` | 受保护识别页；真实成员空间列表/详情核验、空间选择、手写/图片输入、真实结果、退出 |
+| `pages/index/index` | 受保护识别页；真实成员空间列表/详情核验、空间选择、手写/图片输入（图片路径带 enhance=true）、真实结果、结果标注反馈（同意持久化 `hdr.consent.v1`）、识别历史入口、退出 |
 | `components/drawing-board/drawing-board` | 复用 Canvas 2D 与本地预览；增加 revision/change 和异步导出接口 |
 | `utils/session.js` | v2 token 候选缓存、服务端核验、会话/空间代次、过期保护 |
 | `utils/request.js` | HTTP + envelope 校验、可取消请求/上传、15 秒预算、无全局过期 toast |
-| `utils/recognition.js` | UUID v4 请求标识、空间/结果合同校验 |
+| `utils/recognition.js` | UUID v4 请求标识、空间/结果合同校验、单字/多位查询串 |
 | `utils/image-import.js` | 单张相册原图选择、大小/有界文件头/图片信息校验、可取消等待 |
+| `utils/feedback.js` | 标注反馈纯逻辑：同意持久化、单字/多位表单构造与校验、结果文案 |
+| `utils/history.js` | 历史纯逻辑：最近行映射、详情请求、原图 arraybuffer→base64 |
 
 合同以 `../docs/W2-接口实现约定.md` 为准：
 
@@ -80,6 +83,9 @@ Python接受策略未通过时，Java返回422 `UNRECOGNIZED_INPUT`，小程序�
 - 同时检查 HTTP 状态和 `{code,message,data}`，包括代理非 JSON 413；401 只清当前请求所属会话，403/404 不赶普通成员回登录页。429 展示 Retry-After，409 保留冲突消息。超时/断网/409 **不自动重发 POST**，用户明确再次点击才生成新 UUID。
 - 请求与上传默认 15 秒（长于 Java 初始 2 秒连接 + 10 秒读取预算），Canvas 导出 10 秒，随机 UUID 生成 3 秒。`abort()` 即使平台不回调也会结束 Promise；服务器已经收到的请求不保证因本地 abort 而撤销。
 - 成功、错误、finally 同时检查会话代次、空间代次、画板 revision 与当前操作。切换空间、清空、重画、隐藏/卸载、退出或换账号时，旧导出/请求不能覆盖新预览、结果、错误或 loading；不对旧失败发全局 toast。
+- 单字图片路径带 `?enhance=true`（服务端先做照片增强再推理，与网页端一致）；画板路径不带。多位数图片路径同样带 enhance。
+- 标注反馈：`POST /api/v2/workspaces/{wid}/collected-samples`（`wx.uploadFile`，`name:'image'`，formData 单字 `{label,consent,source:'MINIPROGRAM',predictedDigit?,confidence?,modelVersion?,recognitionId?}`、多位 `{labelText,...predictedText?}`）。同意由 `hdr.consent.v1` 持久化，未同意前端即拦截；不自动重发。
+- 识别历史：`GET /api/v2/workspaces/{wid}/statistics/recent?limit=N`（列表），`GET /api/v2/workspaces/{wid}/recognitions/{id}/detail`（详情），`GET /api/v2/workspaces/{wid}/recognitions/{id}/image`（原图，arraybuffer→base64 本地展示；旧记录无图 404 如实提示）。
 
 ### 画板窄接口与 W1 不变量
 
