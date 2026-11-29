@@ -39,10 +39,11 @@ test('single labels accept only 0-9', () => {
   assert.notEqual(validateFeedbackLabel(null), '')
 })
 
-test('multi labels accept only 1-4 digit strings', () => {
+test('multi labels accept only 1-3 digit strings', () => {
   assert.equal(validateMultiLabel('351'), '')
   assert.equal(validateMultiLabel('7'), '')
   assert.notEqual(validateMultiLabel(''), '')
+  assert.notEqual(validateMultiLabel('3512'), '')   // 4 位超出识别上限，已不允许
   assert.notEqual(validateMultiLabel('35127'), '')
   assert.notEqual(validateMultiLabel('3a1'), '')
 })

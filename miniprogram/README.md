@@ -21,7 +21,7 @@
 - 图片模式下自动带 enhance=true，服务端先做照片增强（白底黑字 + 加粗）再切分；
 - 结果展示整串与逐位置信度，低于 90% 的位标红；
 - 请求走 POST /recognitions/multi?maxDigits=N[&enhance=true]，带 Idempotency-Key，会写入识别历史；
-- 客户端校验：	ext 必须是 1–4 位数字、digits 长度与 	ext 一致、source 必须是 MINIPROGRAM。
+- 客户端校验：	ext 必须是 1–3 位数字、digits 长度与 	ext 一致、source 必须是 MINIPROGRAM。
 
 新增 27 项单测覆盖查询串与响应校验（含 text 与 digits 不一致、source 不对、digit 超范围等）。
 

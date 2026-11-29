@@ -27,6 +27,9 @@ test('多位数识别位数上限是 3：picker 不再提供 4 位，说明文�
   assert.ok(!text.includes('写 1–4 个间隔的数字'))
   assert.ok(text.includes('range="{{[1,2,3]}}"'))
   assert.ok(!text.includes('[1,2,3,4]'))
+  // 标注反馈的「实际写的数字串」也要跟着收到 1–3 位
+  assert.ok(text.includes('maxlength="3" type="number"'))
+  assert.ok(!text.includes('maxlength="4" type="number"'))
 })
 
 test('primary buttons explicitly center text and stay within page width', () => {

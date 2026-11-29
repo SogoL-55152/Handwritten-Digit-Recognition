@@ -16,11 +16,11 @@ function validateFeedbackLabel(label) {
   return ''
 }
 
-/** 多位标签：1–4 位数字。 */
+/** 多位标签：1–3 位数字（与识别位数上限一致）。 */
 function validateMultiLabel(value) {
   const text = String(value ?? '').trim()
   if (!text) return '请填写你实际写的数字'
-  if (!/^[0-9]{1,4}$/.test(text)) return '只能填 1–4 位数字'
+  if (!/^[0-9]{1,3}$/.test(text)) return '只能填 1–3 位数字'
   return ''
 }
 

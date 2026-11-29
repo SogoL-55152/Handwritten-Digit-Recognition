@@ -93,7 +93,7 @@
             <button class="mini" disabled="{{multiFeedback.busy}}" bindtap="skipMultiFeedback">跳过</button>
           </view>
           <view wx:if="{{multiFeedback.wrongOpen}}" class="feedback-correct">
-            <input class="label-input" value="{{multiFeedback.labelText}}" maxlength="4" type="number"
+            <input class="label-input" value="{{multiFeedback.labelText}}" maxlength="3" type="number"
                    placeholder="实际写的数字串" bindinput="onMultiLabelInput" />
             <button class="mini primary" disabled="{{multiFeedback.busy || !multiFeedback.labelText}}" bindtap="submitMultiCorrect">提交标注</button>
           </view>
