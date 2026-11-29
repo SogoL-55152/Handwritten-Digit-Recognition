@@ -23,7 +23,8 @@ Page({
     inputKind: 'drawing', imagePath: '', imageInfo: null, imageBusy: false, imageError: '',
     multiEnabled: false, multiDigits: 3, multiBusy: false, multiResult: null, multiError: '',
     consentGiven: false, feedbackLabels: FEEDBACK_LABELS,
-    feedback: { ...EMPTY_FEEDBACK }, multiFeedback: { ...EMPTY_FEEDBACK }
+    feedback: { ...EMPTY_FEEDBACK }, multiFeedback: { ...EMPTY_FEEDBACK },
+    boardFlash: false
   },
 
   async onShow() {
@@ -49,6 +50,13 @@ Page({
     const runtime = getRuntime()
     this.setData({ authorized: false, user: null, workspaces: [], workspace: null, workspaceReady: false, error: '', loading: true,
       pilot: runtime.mode === 'pilot', configurationError: runtime.error, consentGiven: readConsent() })
+    // Canvas 2D 原生层在页面重新显示后可能残留白块（滑动后消失）；
+    // 一帧隐藏再显示强制原生层重组，不触碰画板位图（笔迹保留）。
+    if (this.data.inputKind === 'drawing') {
+      this.setData({ boardFlash: true }, () => {
+        setTimeout(() => { if (this._active) this.setData({ boardFlash: false }) }, 50)
+      })
+    }
     const candidate = readSession()
     if (!runtime.networkAllowed) { this.setData({ loading: false }); return }
     if (!candidate) {
