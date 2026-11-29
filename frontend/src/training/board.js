@@ -4,6 +4,31 @@
  */
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'CANCELED'])
 
+/**
+ * 错误分类 → 用户能照着做的中文文案。
+ * 后端只负责给"分类 + 事实"，怎么讲给用户听由这里决定，避免把英文 JSON 直接糊到界面上。
+ */
+export const ERROR_HINTS = {
+  NO_TRAIN_SAMPLES: '该数据版本没有可读图片（原图可能已被清理）。请重新导入样本后重建数据版本，或改选其它版本',
+  MODEL_PREPROCESS_MISMATCH: '初始化模型与当前预处理流水线不一致，请改选最新的初始化模型',
+  DATASET_VERSION_NOT_FOUND: '数据集版本不存在或尚未就绪，请刷新后重新选择',
+  SCHEDULE_LOST: '排队超时：任务没有被训练 worker 接管（worker 离线或重启中），请确认 worker 在线后重新提交',
+  QUEUE_UNAVAILABLE: '训练队列不可用（Redis 或 worker 未就绪），请稍后重试',
+  RETRY_EXHAUSTED: '任务多次执行仍未完成，请查看训练 worker 日志后重新提交',
+  TIMEOUT: '训练超时（超过硬超时），请减少样本或 epoch',
+  TRAINING_VALIDATION: '训练参数未通过校验，请检查参数后重新提交',
+  VALIDATION: '参数不合法，请检查后重新提交'
+}
+
+/** 失败才算错误：成功任务即使历史字段有残留，也不该显示成错误。 */
+export function errorLabelOf(task) {
+  if (!task || task.status !== 'FAILED' || !task.errorCategory) return ''
+  const hint = ERROR_HINTS[task.errorCategory]
+  if (hint) return `${task.errorCategory} · ${hint}`
+  const detail = typeof task.errorMessage === 'string' ? task.errorMessage.trim() : ''
+  return `${task.errorCategory}${detail ? ' · ' + detail.slice(0, 80) : ''}`
+}
+
 export function isActiveTask(task) {
   return Boolean(task) && !TERMINAL.has(task.status)
 }
@@ -40,7 +65,7 @@ export function summarizeTask(task) {
     durationLabel: duration === null ? '—' : `${duration.toFixed(1)}s`,
     versionLabel: task.modelVersion || '—',
     digestLabel: task.sha256 ? `${task.sha256.slice(0, 12)}…` : '—',
-    errorLabel: task.errorCategory ? `${task.errorCategory}${task.errorMessage ? '：' + task.errorMessage : ''}` : '',
+    errorLabel: errorLabelOf(task),
     metricsLabel: parts.length ? parts.join(' · ') : '暂无指标'
   }
 }

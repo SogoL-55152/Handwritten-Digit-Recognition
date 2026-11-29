@@ -86,6 +86,14 @@ public class TrainingService {
                 throw new V2Exception(400,
                         "该版本没有训练集样本：请在数据集页重新生成版本（样本很少时把验证/测试比例设为 0）",
                         "NO_TRAIN_SAMPLES");
+            // 行数够不代表原图还在：探针确认磁盘上至少有一张可读图片，否则直接 400，
+            // 不产生"排队几分钟再失败"的假等待。
+            TrainingDataExporter.Probe probe = exporter.probe(versionId);
+            if (!probe.trainable())
+                throw new V2Exception(400,
+                        "该数据版本有 " + probe.declared() + " 条训练样本，但磁盘上没有可读图片（原图可能已被清理）。"
+                                + "请重新导入样本后重建数据版本，或在训练向导里改选其它版本。",
+                        "NO_TRAIN_SAMPLES");
             // 导出延迟到 worker 首次取数（prepare），提交请求不再被几万张图卡住。
         }
         params.put("datasetVersionId", versionId);
@@ -151,6 +159,7 @@ public class TrainingService {
         body.put("count", exported.count());
         body.put("labels", exported.labels());
         body.put("writers", exported.writers());
+        body.put("cacheHit", exported.cacheHit());
         return body;
     }
 
@@ -224,7 +233,7 @@ public class TrainingService {
             }
             case "FAILED" -> jdbc.update("""
                     UPDATE t_v2_training_task SET status='FAILED', attempt=?, error_category=?, error_message=?,
-                        finished_at=UTC_TIMESTAMP() WHERE id=?
+                        prepare_progress=NULL, finished_at=UTC_TIMESTAMP() WHERE id=?
                     """, attempt, text(rest.get("errorCategory"), 32), text(rest.get("errorMessage"), 255), taskId);
             case "SUCCEEDED" -> {
                 String version = text(rest.get("modelVersion"), 64);
@@ -235,7 +244,8 @@ public class TrainingService {
                     throw new V2Exception(400, "成功回调缺少产物信息", "VALIDATION");
                 jdbc.update("""
                         UPDATE t_v2_training_task SET status='SUCCEEDED', attempt=?, model_version=?, artifact=?,
-                            sha256=?, size_bytes=?, metrics=?, finished_at=UTC_TIMESTAMP() WHERE id=?
+                            sha256=?, size_bytes=?, metrics=?, prepare_progress=100,
+                            error_category=NULL, error_message=NULL, finished_at=UTC_TIMESTAMP() WHERE id=?
                         """, attempt, version, artifact, sha256, sizeBytes,
                         rest.get("metrics") instanceof Map<?, ?> m ? mapper.valueToTree(m).toString() : null, taskId);
                 writeMetrics(taskId, attempt, rest.get("metrics"));

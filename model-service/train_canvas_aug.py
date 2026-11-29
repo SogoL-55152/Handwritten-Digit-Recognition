@@ -50,6 +50,16 @@ CANVAS_SIZES = (280, 320, 360)
 PHOTO_SIZES = (240, 280, 320)
 
 
+def _log_phase(stage: str, ms: float, **extra) -> None:
+    """阶段耗时单行输出：既进 worker 日志也进 Redis 任务日志，便于 grep 与对齐时间线。
+
+    计时一律用 time.perf_counter()（单调时钟），避免系统时钟跳变污染基线。
+    """
+    payload = {"train.phase": stage, "ms": int(round(ms))}
+    payload.update(extra)
+    print(json.dumps(payload, ensure_ascii=False), flush=True)
+
+
 @dataclass(frozen=True)
 class CanvasAugConfig:
     epochs: int = 3
@@ -715,6 +725,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
         trainable_layers: "list[str] | None" = None, aug: "dict | None" = None,
         on_progress: "callable | None" = None) -> dict:
     """on_epoch(metrics) 在每轮评估后被调用，用于把实时指标推给上层；回调异常不影响训练。"""
+    run_started = time.perf_counter()
     import torch
     from models.cnn import ARCHITECTURE, DigitCNN
     from services.mnist_training import load_checkpoint
@@ -730,6 +741,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
     rng = np.random.default_rng(config.seed)
     torch.manual_seed(config.seed)
 
+    setup_started = time.perf_counter()
     mnist_count = config.samples if emnist_zip is None else config.samples // 2
     mnist_train = read_idx(data_dir / "train-images-idx3-ubyte", mnist_count)
     mnist_labels = read_labels(data_dir / "train-labels-idx1-ubyte", mnist_count)
@@ -745,6 +757,8 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
     emnist_test = None
     if emnist_zip is not None:
         emnist_test = read_emnist_digits(emnist_zip, "test", 1000)
+    setup_seconds = time.perf_counter() - setup_started
+    _log_phase("setup", setup_seconds * 1000, samples=int(config.samples))
 
     workers = int(os.environ.get("HDR_RENDER_WORKERS", "0") or 0) or min(4, os.cpu_count() or 1)
     cache_base = Path(extra_dir).parent if extra_dir else data_dir
@@ -777,6 +791,8 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
     renderer = StreamingRenderer(train_images, config.seed, config.photo_ratio, aug,
                                  cache_root / f"train_{train_key}.npz",
                                  lambda done, total: report("train", done, total), workers)
+    render_started = time.perf_counter()
+    render_cache_hit = bool(renderer.done.all())
     train_inputs = renderer.inputs
     skipped = 0
     if (workers > 1 and not bool(renderer.done.all()) and len(train_images) >= 2000):
@@ -803,6 +819,9 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
     photo_test, _ = render_cached("test-photo", test_images, config.seed + 2, 1.0, None,
                                   "test_photo", config.seed + 2)
     raw_test = raw_inputs(test_images)
+    render_seconds = time.perf_counter() - render_started
+    _log_phase("render", render_seconds * 1000, cacheHit=render_cache_hit,
+               samples=int(len(train_inputs)), workers=int(workers))
 
     model = DigitCNN()
     if init is not None:
@@ -815,9 +834,13 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
     total_params = sum(p.numel() for p in model.parameters())
     print(json.dumps({"trainableLayers": active_layers, "trainableParams": trainable_params,
                       "totalParams": total_params}), flush=True)
+    eval_seconds = 0.0
+    train_seconds = 0.0
+    eval_started = time.perf_counter()
     before = {"raw_mnist_1000": accuracy(model, torch, raw_test, test_labels),
               "canvas_simulated_1000": accuracy(model, torch, canvas_test, test_labels),
               "photo_simulated_1000": accuracy(model, torch, photo_test, test_labels)}
+    eval_seconds += time.perf_counter() - eval_started
 
     optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=config.learning_rate)
     loss_fn = torch.nn.CrossEntropyLoss()
@@ -853,6 +876,8 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
                                     "loss": round(float(loss), 5),
                                     "lr": float(optimizer.param_groups[0]["lr"])})
         elapsed = max(0.001, time.perf_counter() - epoch_started)
+        train_seconds += elapsed
+        eval_started = time.perf_counter()
         # 训练集准确率取一小段（最多 1000 个）算，避免每轮额外跑全量
         train_probe = min(1000, len(train_inputs))
         renderer.wait(np.arange(train_probe))
@@ -868,6 +893,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
         if emnist_test is not None:
             emnist_inputs, _ = build_inputs(emnist_test[0], np.random.default_rng(config.seed + 3), 0.0)
             metrics["emnist_canvas_simulated_1000"] = accuracy(model, torch, emnist_inputs, emnist_test[1])
+        eval_seconds += time.perf_counter() - eval_started
         if metrics["canvas_simulated"] > best_score:
             best_score = metrics["canvas_simulated"]
             best_epoch = metrics["epoch"]
@@ -888,6 +914,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
 
     skipped = renderer.finish()
     output_dir.mkdir(parents=True)
+    save_started = time.perf_counter()
     torch.save({
         "format_version": 1,
         "architecture": ARCHITECTURE,
@@ -900,15 +927,32 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
         "checkpoint_selection": "final_epoch",
         "state_dict": {key: value.detach().cpu() for key, value in model.state_dict().items()},
     }, output_dir / "checkpoint.pt")
+    save_seconds = time.perf_counter() - save_started
     # 三个评估域都出完整报告（混淆矩阵 + 每类 P/R/F1 + 错误样本），不再只算画板域
+    eval_started = time.perf_counter()
     detailed = {}
     for domain, domain_inputs in (("raw_mnist", raw_test),
                                   ("canvas_simulated", canvas_test),
                                   ("photo_simulated", photo_test)):
         detailed[domain] = detailed_metrics(model, torch, domain_inputs, test_labels, domain, output_dir)
+    eval_seconds += time.perf_counter() - eval_started
     after = {"raw_mnist_1000": detailed["raw_mnist"]["accuracy"],
              "canvas_simulated_1000": detailed["canvas_simulated"]["accuracy"],
              "photo_simulated_1000": detailed["photo_simulated"]["accuracy"]}
+    # 阶段耗时：调用方（training_tasks）会补 prepareMs / publishMs / 任务级 totalMs。
+    timings = {
+        "setupMs": int(round(setup_seconds * 1000)),
+        "renderMs": int(round(render_seconds * 1000)),
+        "trainMs": int(round(train_seconds * 1000)),
+        "evalMs": int(round(eval_seconds * 1000)),
+        "saveMs": int(round(save_seconds * 1000)),
+        "renderCacheHit": bool(render_cache_hit),
+        "renderWorkers": int(workers),
+        "runTotalMs": int(round((time.perf_counter() - run_started) * 1000)),
+    }
+    _log_phase("train", train_seconds * 1000, epochs=int(config.epochs))
+    _log_phase("eval", eval_seconds * 1000)
+    _log_phase("save", save_seconds * 1000)
     metrics = {
         "recipe": "production canvas_input geometry + canvas & photo augmentation",
         "config": {"epochs": config.epochs, "samples": config.samples, "batch": config.batch,
@@ -933,6 +977,7 @@ def run(config: CanvasAugConfig, data_dir: Path, output_dir: Path, init: Path | 
         # 兼容旧前端/旧记录：detailed_canvas 仍指向画板域
         "detailed_canvas": detailed["canvas_simulated"],
         "history": history,
+        "timings": timings,
         "limitations": [
             "canvas/photo simulated sets share the generator family with training; they are optimistic.",
             "MNIST test is in-distribution only and says nothing about real board or album accuracy.",

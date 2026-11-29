@@ -4,6 +4,29 @@ import { taskDetail } from '@/training/detail.js'
 
 const props = defineProps({ task: { type: Object, default: null } })
 const detail = computed(() => taskDetail(props.task))
+
+/** 耗时分解：五段 worker 侧计时 + 排队等待（来自 DB 时间戳）。 */
+const timings = computed(() => {
+  const raw = props.task?.metrics?.timings
+  if (!raw) return null
+  const seconds = (value) => (typeof value === 'number' ? `${(value / 1000).toFixed(2)}s` : '—')
+  const queued = props.task.queuedAt && props.task.startedAt
+    ? Math.max(0, (Date.parse(props.task.startedAt) - Date.parse(props.task.queuedAt)) / 1000)
+    : null
+  return {
+    rows: [
+      ['排队等待', queued === null ? '—' : `${queued.toFixed(1)}s`],
+      ['准备数据', seconds(raw.prepareMs)],
+      ['渲染', seconds(raw.renderMs)],
+      ['训练', seconds(raw.trainMs)],
+      ['评估', seconds(raw.evalMs)],
+      ['发布', seconds(raw.publishMs)],
+      ['任务内总计', seconds(raw.totalMs)]
+    ],
+    renderCacheHit: raw.renderCacheHit === true,
+    prepareCacheHit: raw.prepareCacheHit === true
+  }
+})
 </script>
 
 <template>
@@ -22,6 +45,23 @@ const detail = computed(() => taskDetail(props.task))
       <template v-if="detail.composition.extraSamples"> ＋ 数据集版本 {{ detail.composition.extraSamples }} 条</template>
       <template v-if="detail.composition.unusable"> （跳过不可用 {{ detail.composition.unusable }} 条）</template>
     </p>
+
+    <div v-if="timings" class="duration-block">
+      <div class="block-head">
+        <h4>耗时分解</h4>
+        <span class="muted">
+          渲染缓存{{ timings.renderCacheHit ? '命中' : '未命中' }} · 导出缓存{{ timings.prepareCacheHit ? '命中' : '未命中' }}
+        </span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>阶段</th><th>耗时</th></tr></thead>
+          <tbody>
+            <tr v-for="row in timings.rows" :key="row[0]"><td>{{ row[0] }}</td><td>{{ row[1] }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
     <template v-if="detail.hasHistory">
       <div class="duration-block">

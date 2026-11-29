@@ -32,6 +32,10 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts/start-all.ps1 -Build
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File scripts/start-all.ps1 -RestartWorker
+    （worker 心跳还在但需要强制重启，例如改了 .env 或 worker 代码）
 #>
 [CmdletBinding()]
 param(
@@ -40,6 +44,7 @@ param(
     [switch]$Build,
     [switch]$SkipWorker,
     [switch]$SkipFrontend,
+    [switch]$RestartWorker,
     [switch]$KeepProcessEnv,
     [int]$TimeoutSeconds = 120
 )
@@ -433,13 +438,39 @@ if ($SkipWorker) {
     Write-Skip "按参数跳过（-SkipWorker）"
 } else {
     Write-Step "训练 worker（Celery 队列 training）"
+    if (-not (Test-Path -LiteralPath $python)) {
+        Fail-Step '训练 worker' "PYTHON 不存在：$python"
+    }
+    $workerData = Get-EnvValue 'TRAINING_DATA_DIR'
+    if ($workerData -and -not (Test-Path -LiteralPath (Join-Path $workerData 'train-images-idx3-ubyte'))) {
+        Fail-Step '训练 worker' "TRAINING_DATA_DIR 下缺少 MNIST 训练文件：$workerData"
+    }
+    # 先看心跳再决定要不要动 worker：心跳在 = 正在跑（可能正在训练）。
+    # 旧实现是"先无脑杀掉所有 celery 进程，再查心跳"，于是这个心跳分支永远走不到，
+    # 结果只要执行 start-all（例如为了重启后端），正在跑的训练就会被杀 → 任务被重投重跑。
+    # 需要强制重启（比如换 .env）时显式加 -RestartWorker。
     $hb = ''
     if (Get-Command $redisCli -ErrorAction SilentlyContinue) {
         $hb = (Invoke-NativeOutput -FilePath $redisCli -Arguments @('-h', '127.0.0.1', '-p', "$redisPort", 'exists', 'training:worker:heartbeat')).Output
     }
-    if ($hb -eq '1') {
-        Write-Skip "heartbeat 已存在，worker 看来已在运行"
+    $aliveWorkers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like '*celery_app*' })
+    # 心跳键有 15s TTL：worker 刚被杀死时键还没过期。所以要"心跳 + 进程都在"才算真在跑。
+    if ($hb -eq '1' -and $aliveWorkers.Count -gt 0 -and -not $RestartWorker) {
+        Write-Skip "worker 正在运行（heartbeat + PID $($aliveWorkers.ProcessId -join ',')；要强制重启请加 -RestartWorker）"
     } else {
+        # 单 worker 设计：只清理"没有心跳"的残留进程，避免旧进程带着坏环境继续消费。
+        $stale = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*celery_app*' }
+        foreach ($proc in $stale) {
+            try {
+                Stop-Process -Id $proc.ProcessId -Force
+                Write-Warn2 "已停止残留 worker PID $($proc.ProcessId)"
+            } catch { }
+        }
+        if (Get-Command $redisCli -ErrorAction SilentlyContinue) {
+            Invoke-NativeOutput -FilePath $redisCli -Arguments @('-h', '127.0.0.1', '-p', "$redisPort", 'del', 'training:worker:heartbeat') | Out-Null
+        }
         # 注意：这里不能用 python -I（隔离模式会把 cwd 从 sys.path 移除），
         # 训练代码里有 from models.cnn import ... 依赖工作目录 model-service。
         $args = @('-m', 'celery', '-A', 'celery_app:celery_app', 'worker',

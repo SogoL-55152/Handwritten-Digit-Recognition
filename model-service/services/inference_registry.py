@@ -76,13 +76,22 @@ def _artifact_path(root, name):
     return resolved
 
 
+# 注册表条目上限：这是"防止注册表无限膨胀导致每次 reload 反复做摘要校验"的护栏，
+# 不是业务上限。历史上写死 64，训练任务第 65 次成功后就整表被判非法
+# （RegistryInvalid → 模型服务一个模型都加载不了 → 训练成功却回不了状态，见
+#  docs/evidence/2026-11-28-training-repro.md）。上限放到 256，并配合
+# model-service/tools/prune_registry.py 做归档。
+MAX_REGISTRY_ENTRIES = 256
+
+
 def parse_registry(document):
     """把 registry.json 解析为条目列表；结构错误整体拒绝。"""
     if not isinstance(document, dict) or set(document) != {"models"}:
         raise RegistryInvalid("registry must be an object with a single models list")
     models = document["models"]
-    if not isinstance(models, list) or not 1 <= len(models) <= 64:
-        raise RegistryInvalid("registry models must be a list of 1..64 entries")
+    if not isinstance(models, list) or not 1 <= len(models) <= MAX_REGISTRY_ENTRIES:
+        raise RegistryInvalid(
+            f"registry models must be a list of 1..{MAX_REGISTRY_ENTRIES} entries")
     entries, seen = [], set()
     for index, item in enumerate(models, 1):
         if not isinstance(item, dict) or set(item) != ENTRY_FIELDS:
