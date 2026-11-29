@@ -30,13 +30,17 @@ function mapRecent(row) {
 function fetchRecent(options = {}) {
   const saved = options.snapshot || snapshot()
   const limit = Math.max(1, Math.min(50, options.limit || 20))
-  return request({
+  const task = request({
     url: `/api/v2/workspaces/${encodeURIComponent(saved.workspaceId)}/statistics/recent?limit=${limit}`,
     snapshot: saved, isCurrent: options.isCurrent
-  }).then((rows) => {
+  })
+  const mapped = task.then((rows) => {
     if (!Array.isArray(rows)) throw new Error('历史列表响应格式错误')
     return rows.map(mapRecent).filter(Boolean)
   })
+  // .then() 派生的 Promise 不继承 abort：显式转发，页面卸载才能取消在途请求
+  mapped.abort = () => task.abort()
+  return mapped
 }
 
 function fetchDetail(id, options = {}) {

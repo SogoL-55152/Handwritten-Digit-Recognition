@@ -95,6 +95,13 @@ test('fetchRecent rejects a non-array body', async () => {
   await assert.rejects(promise, /格式错误/)
 })
 
+test('fetchRecent exposes abort on the mapped promise so page unload can cancel in-flight lists', async () => {
+  const promise = fetchRecent({ limit: 5 })
+  assert.equal(typeof promise.abort, 'function')
+  promise.abort()
+  await assert.rejects(promise, /已取消/)
+})
+
 test('fetchImageBase64 decodes arraybuffer bytes into a data URL', async () => {
   const promise = fetchImageBase64('10')
   const task = global.__wxRequestTask()

@@ -44,8 +44,8 @@ Page({
   _stop() {
     this._active = false
     this._operation = (this._operation || 0) + 1
-    if (this._listTask) this._listTask.abort()
-    if (this._verification) this._verification.abort()
+    if (this._listTask && typeof this._listTask.abort === 'function') this._listTask.abort()
+    if (this._verification && typeof this._verification.abort === 'function') this._verification.abort()
     if (this._unsubscribe) this._unsubscribe()
     this._unsubscribe = null
     this._listTask = null
