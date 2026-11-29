@@ -53,8 +53,12 @@ def segment_mask(mask: np.ndarray, min_gap_ratio: float = MIN_GAP_RATIO) -> list
     return kept or segments
 
 
-def normalize_segment(mask: np.ndarray, ink: np.ndarray, segment: Segment) -> np.ndarray | None:
-    """与 canvas_input 同口径：裁到墨迹外框 → 长边缩放到 20 → 居中贴到 28×28。"""
+def segment_canvas(mask: np.ndarray, ink: np.ndarray, segment: Segment) -> np.ndarray | None:
+    """把一个切分片段裁到墨迹外框 → 长边缩放到 20 → 居中贴到 28×28，返回 uint8 画布。
+
+    单独暴露这一步，是为了让推理端 TTA 能在"归一化之前的像素空间"做轻微变换
+    （变换后再走 normalize_canvas，与线上口径完全一致）。
+    """
     rows = np.nonzero(mask[:, segment.left:segment.right].any(axis=1))[0]
     if rows.size == 0:
         return None
@@ -69,8 +73,21 @@ def normalize_segment(mask: np.ndarray, ink: np.ndarray, segment: Segment) -> np
     canvas = Image.new("L", (28, 28), 0)
     canvas.paste(image.resize(target, Image.Resampling.LANCZOS),
                  ((28 - target[0]) // 2, (28 - target[1]) // 2))
+    return np.asarray(canvas, dtype=np.uint8)
+
+
+def normalize_canvas(canvas: np.ndarray) -> np.ndarray:
+    """28×28 画布 → 模型输入：与 canvas_input 同口径的 mean/std 归一化。"""
     values = np.asarray(canvas, dtype=np.float32) / np.float32(255)
     return np.ascontiguousarray(((values - BASELINE.mean) / BASELINE.std)[None, :, :])
+
+
+def normalize_segment(mask: np.ndarray, ink: np.ndarray, segment: Segment) -> np.ndarray | None:
+    """与 canvas_input 同口径：裁到墨迹外框 → 长边缩放到 20 → 居中贴到 28×28。"""
+    canvas = segment_canvas(mask, ink, segment)
+    if canvas is None:
+        return None
+    return normalize_canvas(canvas)
 
 
 def segments_of(gray: np.ndarray) -> tuple[list[Segment], np.ndarray, np.ndarray]:
