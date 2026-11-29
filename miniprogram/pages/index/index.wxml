@@ -42,7 +42,9 @@
         <view class="note">选择后仅预览，点击“识别图片”才上传。不扫描相册，不使用相机。</view>
       </view>
       <view class="switch-row">
-        <switch checked="{{multiEnabled}}" bindchange="onMultiToggle" />
+        <view class="toggle {{multiEnabled ? 'on' : ''}}" role="switch" aria-checked="{{multiEnabled}}" bindtap="onMultiToggleTap">
+          <view class="toggle-knob"></view>
+        </view>
         <view class="switch-label">
           <text class="switch-title">多位数识别</text>
           <text class="switch-desc">写 1–4 个间隔的数字，或导入这样的图片，一次识别整串</text>
@@ -55,7 +57,9 @@
         </picker>
       </view>
       <view class="switch-row">
-        <switch id="consent-switch" checked="{{consentGiven}}" bindchange="onConsentChange" />
+        <view class="toggle {{consentGiven ? 'on' : ''}}" role="switch" aria-checked="{{consentGiven}}" bindtap="onConsentTap">
+          <view class="toggle-knob"></view>
+        </view>
         <view class="switch-label">
           <text class="switch-title">允许用于模型改进</text>
           <text class="switch-desc">同意把识别图片与我的标注用于模型评估与改进，可随时取消</text>

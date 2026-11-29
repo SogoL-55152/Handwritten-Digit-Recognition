@@ -417,6 +417,10 @@ Page({
     this.setData({ consentGiven: value, feedback: { ...this.data.feedback, error: '' }, multiFeedback: { ...this.data.multiFeedback, error: '' } })
   },
 
+  /** 自定义滑块（非原生 switch 组件）：点击整体切换。 */
+  onMultiToggleTap() { this.onMultiToggle({ detail: { value: !this.data.multiEnabled } }) },
+  onConsentTap() { this.onConsentChange({ detail: { value: !this.data.consentGiven } }) },
+
   /** 单字反馈：确认模型判对。 */
   confirmSingle() {
     const submitted = this._submitted
