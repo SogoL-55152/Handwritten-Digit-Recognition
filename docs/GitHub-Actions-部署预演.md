@@ -74,9 +74,9 @@ git push origin develop
 
 ## 6. 首次运行耗时
 
-- `config`：约 2–3 分钟（前端 npm build + nginx 检查）；
-- `full`：约 15–25 分钟（Maven、npm、PyTorch CPU 镜像构建占大头）；
-- 后续有缓存会快一些，但 GitHub 托管 runner 每次基本是冷构建。
+- `config`：约 1 分钟（前端 npm build + nginx 检查）；
+- `full`：实测 **3 分 17 秒**（run `46898529714`，2026-12-02）。
+- GitHub 托管 runner 每次冷构建；后续耗时取决于 Docker/Maven/npm 下载速度。
 
 ## 7. 常见失败与处理
 
@@ -84,6 +84,7 @@ git push origin develop
 |---|---|---|
 | 权重下载 404 | Release asset 名称/版本变化 | 检查 `fetch-weights.ps1` 的 URL，更新 workflow |
 | model-service 不健康 | 权重未挂载/registry 校验失败 | 看 `compose-smoke-logs` 的 model-service 日志 |
+| `PermissionError: /weights/registry.json` | zip 内权限保留，model-service 以 65532 运行不可读 | 已在 workflow 解压后 `chmod -R a+rX model-service/weights`；自建流程也要加 |
 | 识别 422 | 样例图被接受策略拒绝 | 换一张真实画板 PNG，或调整 `SAMPLE_IMAGE` |
 | 识别 503 | 模型未注册/激活 | 看脚本第 4 步的响应体 |
 | 20MB 仍 413 | nginx 正则未命中 | 检查 `frontend/nginx.conf` 的 import location |
@@ -99,7 +100,7 @@ Compose 的 backend `environment` 当前没有转发 `HDR_BOOTSTRAP_ADMIN_USERNA
 
 ## 9. 本地无法验证时如何调试
 
-- 先跑 `mode=config`，确认前端镜像和 nginx 配置没问题；
+- 先在本地/临时分支把 workflow 的 `mode` 默认值改为 `config` 并 push，确认前端镜像和 nginx 配置没问题；
 - 再跑 `full`，失败时下载 artifact，重点看 `model-service`、`backend`、`mysql` 日志；
 - 需要更长的上传测试，可把脚本里的 20MB 改成 100MB，但 runner 时间和磁盘会增加。
 
@@ -108,4 +109,11 @@ Compose 的 backend `environment` 当前没有转发 `HDR_BOOTSTRAP_ADMIN_USERNA
 - 加 `worker` + MNIST，创建训练任务并订阅 SSE，覆盖运行时推送；
 - 加 `windows-latest` job，跑 `deploy.ps1 -CheckOnly` 与 `-SkipBuild`；
 - 把 20MB 提升到 100MB，覆盖任务书 8.6 的“≥100MB zip”验收；
-- 将 workflow 改为 `pull_request` 路径触发（目前仅手动，避免未稳定时阻塞合并）。
+- 将 workflow 改为 `pull_request` 路径触发（目前在 `develop` 上按路径触发，避免未稳定时阻塞合并）。
+
+## 11. 首次运行结果（2026-12-02）
+
+- run：[46898529714](https://github.com/SogoL-55152/Handwritten-Digit-Recognition/actions/runs/46898529714)，结论 **success**，耗时 3 分 17 秒；
+- `nginx config`：通过（镜像内 `nginx -t` + 520m/request buffering/SSE buffering 断言）；
+- `Compose full stack`：通过（MySQL/Redis/模型/后端/前端启动、管理员、模型注册激活、识别 `modelVersion=w4-task-8-a1`、20MB 导入不 413、对照路径 413、SSE 指令）；
+- 首次失败已修：权重 zip 解压后 `registry.json` 权限不满足 65532 用户，workflow 增加 `chmod -R a+rX`。
