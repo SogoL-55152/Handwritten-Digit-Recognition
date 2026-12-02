@@ -131,6 +131,21 @@ function Resolve-Maven {
     return $null
 }
 
+# jar 早于 backend/src 或 pom.xml 时视为过期：改了后端代码必须重建，不能静默复用旧 jar。
+function Test-JarStale {
+    param([string]$JarPath)
+    if (-not $JarPath -or -not (Test-Path -LiteralPath $JarPath)) { return $false }
+    $jarItem = Get-Item -LiteralPath $JarPath
+    $files = @()
+    $srcDir = Join-Path $script:RepoRoot 'backend\src'
+    $pom = Join-Path $script:RepoRoot 'backend\pom.xml'
+    if (Test-Path -LiteralPath $srcDir) { $files += Get-ChildItem -LiteralPath $srcDir -Recurse -File -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $pom) { $files += Get-Item -LiteralPath $pom }
+    if ($files.Count -eq 0) { return $false }
+    $newest = $files | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    return [bool]($jarItem.LastWriteTimeUtc -lt $newest.LastWriteTimeUtc)
+}
+
 function Test-PythonDeps {
     param([string]$PythonPath)
     if (-not $PythonPath) { return $false }
@@ -234,6 +249,7 @@ $redisExe = Find-Tool -Name 'redis-server.exe' -Candidates @($envMap['REDIS_SERV
 $redisCli = Find-Tool -Name 'redis-cli.exe' -Candidates @($envMap['REDIS_CLI_EXE'])
 
 $jar = Get-ChildItem -Path (Join-Path $script:RepoRoot 'backend\target') -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
+$jarStale = if ($jar) { Test-JarStale -JarPath $jar.FullName } else { $false }
 
 $checks = @(
     @{ Name = 'JDK 17'; Ok = ($javaExe -and (Test-Path $javaExe)); Hint = '安装 JDK 17：winget install --id Microsoft.OpenJDK.17，并设置 JAVA_HOME' },
@@ -276,6 +292,7 @@ $registry = Join-Path $script:RepoRoot 'model-service\weights\registry.json'
 $nodeModules = Test-Path (Join-Path $script:RepoRoot 'frontend\node_modules')
 if (Test-Path $registry) { Write-Ok '权重已就绪' } else { Write-Warn2 '缺权重：部署时会执行 scripts/fetch-weights.ps1' }
 if ($jar) { Write-Ok "后端 jar 已存在：$($jar.Name)" } else { Write-Warn2 '缺后端 jar：部署时会执行 mvn package' }
+if ($jarStale) { Write-Warn2 "后端 jar 早于源码（$($jar.Name)），部署时会重新构建" }
 if ($nodeModules) { Write-Ok '前端依赖已存在' } else { Write-Warn2 '缺前端依赖：部署时会执行 npm ci' }
 
 if ($script:Problems.Count -gt 0) {
@@ -464,7 +481,11 @@ if (-not $SkipDeps) {
 }
 
 $jar = Get-ChildItem -Path (Join-Path $script:RepoRoot 'backend\target') -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $SkipBuild -and -not $jar) {
+if ($jar) { $jarStale = Test-JarStale -JarPath $jar.FullName } else { $jarStale = $false }
+if ($SkipBuild -and $jarStale) {
+    Write-Warn2 '按 -SkipBuild 跳过构建，将运行早于源码的旧 jar'
+}
+if (-not $SkipBuild -and ((-not $jar) -or $jarStale)) {
     if (-not $mvnExe) {
         throw '需要 Maven 才能构建后端：请安装 Maven 3.9 的 Windows 二进制发行版（bin\mvn.cmd），或在 scripts\.env 把 MAVEN_BIN 指向 mvn.cmd；仅存在旧 jar 不能替代'
     }

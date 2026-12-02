@@ -334,7 +334,22 @@ $jar = Join-Path $script:RepoRoot 'backend\target\hdr-backend-0.1.0-SNAPSHOT.jar
 $frontendDir = Join-Path $script:RepoRoot 'frontend'
 $viteEntry = Join-Path $frontendDir 'node_modules\vite\bin\vite.js'
 
-if ($Build -or -not (Test-Path -LiteralPath $jar)) {
+$jarItem = Get-Item -LiteralPath $jar -ErrorAction SilentlyContinue
+$jarStale = $false
+if ($jarItem) {
+    $sources = @()
+    $srcDir = Join-Path $script:RepoRoot 'backend\src'
+    $pom = Join-Path $script:RepoRoot 'backend\pom.xml'
+    if (Test-Path -LiteralPath $srcDir) { $sources += Get-ChildItem -LiteralPath $srcDir -Recurse -File -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $pom) { $sources += Get-Item -LiteralPath $pom }
+    if ($sources.Count -gt 0) {
+        $newest = $sources | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        $jarStale = $jarItem.LastWriteTimeUtc -lt $newest.LastWriteTimeUtc
+    }
+}
+if ($jarStale) { Write-Warn "后端 jar 早于源码，将重新构建" }
+
+if ($Build -or -not $jarItem -or $jarStale) {
     Write-Step "构建后端 jar（mvn package -DskipTests）"
     if (-not $mvn) {
         Write-Host "找不到 Maven：请安装 Maven 3.9 的 Windows 二进制发行版（bin\mvn.cmd），或在 scripts/.env 里把 MAVEN_BIN 指向 mvn.cmd" -ForegroundColor Red
