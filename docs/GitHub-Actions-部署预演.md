@@ -2,7 +2,7 @@
 
 > 适用：团队本机没有 Docker，用 GitHub 托管 runner 跑 Compose 部署预演。
 > 文件：`.github/workflows/deploy-smoke.yml`、`scripts/ci/deploy_smoke.py`
-> 触发：仅手动 `workflow_dispatch`，不会因 push 自动失败。
+> 触发：push 到 `develop`（仅限 workflow/nginx/compose/脚本路径）或手动 `workflow_dispatch`（workflow 在默认分支 `main` 时可用）。
 
 ## 1. 它能验证什么
 
@@ -32,20 +32,34 @@
 
 ## 4. 运行步骤
 
-1. 推送包含 workflow 的提交：
+> 注意：GitHub 的 `workflow_dispatch` 手动按钮要求 workflow 文件存在于默认分支 `main`。当前仓库默认分支是 `main`，workflow 只在 `develop`，所以现在优先用 **push 触发**；要获得手动按钮，需要把该文件合并到 `main`（或让管理员在 `main` 添加）。
 
-   ```bash
-   git push origin develop
-   ```
+### 4.1 自动触发（当前可用）
 
-2. 打开 GitHub 仓库 → **Actions** → 左侧 **Deploy smoke (Compose)**；
-3. 点击 **Run workflow**：
+push 到 `develop`，且改动命中以下路径时自动运行：
+
+- `.github/workflows/deploy-smoke.yml`
+- `frontend/nginx.conf`
+- `docker-compose.yml`
+- `docker-compose.pilot.yml`
+- `scripts/ci/deploy_smoke.py`
+
+```bash
+git push origin develop
+```
+
+然后打开 GitHub 仓库 → **Actions** → 左侧 **Deploy smoke (Compose)** 查看运行。
+
+### 4.2 手动触发（workflow 合并到 main 后）
+
+1. 打开 GitHub 仓库 → **Actions** → 左侧 **Deploy smoke (Compose)**；
+2. 点击 **Run workflow**：
    - Branch：`develop`
    - mode：`full`（全栈）或 `config`（仅 nginx 配置，2–3 分钟）
-4. 等待两个 job：
+3. 等待两个 job：
    - `nginx config`：构建前端镜像、`nginx -t`、指令断言；
    - `Compose full stack`：起 MySQL/Redis/模型/后端/前端，跑冒烟脚本。
-5. 结束后在 run 页面底部下载 `compose-smoke-logs` artifact（无论成功失败都会上传）。
+4. 结束后在 run 页面底部下载 `compose-smoke-logs` artifact（无论成功失败都会上传）。
 
 ## 5. 通过标准
 
