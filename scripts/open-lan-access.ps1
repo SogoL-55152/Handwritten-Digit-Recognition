@@ -36,6 +36,13 @@ foreach ($port in $Ports) {
     Write-Host "已放行 TCP $port，来源 $AdminIp" -ForegroundColor Green
 }
 
+$broad = Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -match 'Node\.js|OpenJDK' }
+if ($broad) {
+    Write-Warning '检测到程序级放行规则（Node.js/OpenJDK）。它们可能仍允许任意来源访问 5173/8080；要做到“仅管理员 IP”，需配合 IIS/nginx 反代或禁用这些规则。'
+    $broad | Select-Object DisplayName, Profile | Format-Table -AutoSize
+}
+
 Get-NetFirewallRule -DisplayName 'HDR-Admin-*' |
     Select-Object DisplayName, Enabled, Direction, Action, Profile |
     Format-Table -AutoSize
