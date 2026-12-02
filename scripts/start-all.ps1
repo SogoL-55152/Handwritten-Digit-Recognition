@@ -293,7 +293,17 @@ $serverPort = [int](Get-EnvValue 'SERVER_PORT' '8080')
 $modelPort = [int](Get-EnvValue 'MODEL_PORT' '5001')
 $webPort = [int](Get-EnvValue 'WEB_PORT' '5173')
 
-$mvn = Get-EnvValue 'MAVEN_BIN' 'mvn'
+$mvn = Get-EnvValue 'MAVEN_BIN' ''
+if ($mvn -and ((-not (Test-Path -LiteralPath $mvn)) -or ($mvn -notmatch '\.(cmd|bat|exe)$'))) {
+    Write-Warn "MAVEN_BIN 无效（需要 Windows 可执行的 mvn.cmd）：$mvn"
+    $mvn = ''
+}
+if (-not $mvn) {
+    foreach ($name in @('mvn.cmd', 'mvn.bat', 'mvn.exe')) {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { $mvn = $command.Source; break }
+    }
+}
 $mvnSettings = Get-EnvValue 'MAVEN_SETTINGS'
 $mysqld = Get-EnvValue 'MYSQLD_EXE' 'mysqld'
 $mysqladmin = Get-EnvValue 'MYSQLADMIN_EXE' 'mysqladmin'
@@ -326,6 +336,10 @@ $viteEntry = Join-Path $frontendDir 'node_modules\vite\bin\vite.js'
 
 if ($Build -or -not (Test-Path -LiteralPath $jar)) {
     Write-Step "构建后端 jar（mvn package -DskipTests）"
+    if (-not $mvn) {
+        Write-Host "找不到 Maven：请安装 Maven 3.9 的 Windows 二进制发行版（bin\mvn.cmd），或在 scripts/.env 里把 MAVEN_BIN 指向 mvn.cmd" -ForegroundColor Red
+        exit 1
+    }
     if (-not $javaHome) {
         Write-Host "需要 JAVA_HOME 才能构建，请在 scripts/.env 里设置" -ForegroundColor Red
         exit 1

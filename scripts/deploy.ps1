@@ -114,6 +114,23 @@ function Find-Tool {
     return $null
 }
 
+# Maven 必须是 Windows 可执行的 mvn.cmd / mvn.bat / mvn.exe。
+# 只安装解压版 Maven 的 bin\mvn（bash 脚本）不能直接调用，因此不把它算作可用。
+function Resolve-Maven {
+    param([string[]]$Candidates = @())
+    foreach ($candidate in $Candidates) {
+        if ([string]::IsNullOrWhiteSpace($candidate)) { continue }
+        if (-not (Test-Path -LiteralPath $candidate)) { continue }
+        $resolved = (Resolve-Path -LiteralPath $candidate).Path
+        if ($resolved -match '\.(cmd|bat|exe)$') { return $resolved }
+    }
+    foreach ($name in @('mvn.cmd', 'mvn.bat', 'mvn.exe')) {
+        $command = Get-Command $name -ErrorAction SilentlyContinue
+        if ($command) { return $command.Source }
+    }
+    return $null
+}
+
 function Test-PythonDeps {
     param([string]$PythonPath)
     if (-not $PythonPath) { return $false }
@@ -196,7 +213,11 @@ $nodeDir = if ($nodeExe) { Split-Path -Parent $nodeExe } else { $null }
 $pythonExe = Find-Tool -Name 'python.exe' -Candidates @($envMap['PYTHON'])
 $pythonHealthy = Test-PythonDeps -PythonPath $pythonExe
 
-$mvnExe = Find-Tool -Name 'mvn.cmd' -Candidates @($envMap['MAVEN_BIN'])
+$mavenCandidates = @($envMap['MAVEN_BIN'])
+if (-not [string]::IsNullOrWhiteSpace($envMap['MAVEN_HOME'])) {
+    $mavenCandidates += (Join-Path $envMap['MAVEN_HOME'] 'bin\mvn.cmd')
+}
+$mvnExe = Resolve-Maven -Candidates $mavenCandidates
 $mvnSettings = $envMap['MAVEN_SETTINGS']
 
 $mysqlCandidate = Find-Tool -Name 'mysqld.exe' -Candidates @($envMap['MYSQLD_EXE'], $envMap['MYSQL_BASEDIR'], ($envMap['MYSQL_BASEDIR'] + '\bin\mysqld.exe'))
@@ -212,16 +233,27 @@ $script:MysqlClient = $mysqlClient
 $redisExe = Find-Tool -Name 'redis-server.exe' -Candidates @($envMap['REDIS_SERVER_EXE'])
 $redisCli = Find-Tool -Name 'redis-cli.exe' -Candidates @($envMap['REDIS_CLI_EXE'])
 
+$jar = Get-ChildItem -Path (Join-Path $script:RepoRoot 'backend\target') -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
+
 $checks = @(
     @{ Name = 'JDK 17'; Ok = ($javaExe -and (Test-Path $javaExe)); Hint = '安装 JDK 17：winget install --id Microsoft.OpenJDK.17，并设置 JAVA_HOME' },
     @{ Name = 'Node 20+'; Ok = ($nodeExe -and (Test-Path $nodeExe)); Hint = '安装 Node 20 LTS：winget install --id OpenJS.NodeJS.LTS' },
     @{ Name = 'Python 3.11'; Ok = ($pythonExe -and (Test-Path $pythonExe)); Hint = '安装 Python 3.11：winget install --id Python.Python.3.11' },
-    @{ Name = 'Maven'; Ok = ($mvnExe -or (Test-Path (Join-Path $script:RepoRoot 'backend\target'))); Hint = '安装 Maven 3.9，或先准备好 backend\target 下的 jar' },
     @{ Name = 'MySQL 8'; Ok = ($mysqlBase -and (Test-Path $mysqlBase) -and (Test-Path $mysqlClient)); Hint = '安装 MySQL 8.0，或在 scripts/.env 指定 MYSQL_BASEDIR' },
     @{ Name = 'Redis 7'; Ok = ($redisExe -and (Test-Path $redisExe)); Hint = '安装 Redis 7，或在 scripts/.env 指定 REDIS_SERVER_EXE' }
 )
 foreach ($check in $checks) {
     if ($check.Ok) { Write-Ok $check.Name } else { Write-Fail "$($check.Name) —— $($check.Hint)" }
+}
+
+# Maven 单独判断：没有 Maven 但有可复用 jar 时只告警，不阻断；
+# 一旦需要重新打包（jar 缺失或改了后端代码），构建分支会明确报错。
+if ($mvnExe) {
+    Write-Ok "Maven $mvnExe"
+} elseif ($jar) {
+    Write-Warn2 "未找到 Maven：将复用已有 jar（$($jar.Name)）；改后端代码或删除 backend\target 前必须安装 Maven 3.9（bin\mvn.cmd）"
+} else {
+    Write-Fail 'Maven —— 安装 Maven 3.9 的 Windows 二进制发行版（bin\mvn.cmd），或在 scripts/.env 指定 MAVEN_BIN；旧 jar 不能替代'
 }
 
 $pythonNote = if ($pythonHealthy) { '（torch/flask/celery 已就绪）' } else { '（缺少 torch 等依赖，部署时会安装）' }
@@ -241,7 +273,6 @@ if ($busy.Count -eq 0) { Write-Ok "端口空闲：$serverPort / $modelPort / $we
 else { Write-Warn2 "端口已被占用（服务可能已在运行）：$($busy -join '，')" }
 
 $registry = Join-Path $script:RepoRoot 'model-service\weights\registry.json'
-$jar = Get-ChildItem -Path (Join-Path $script:RepoRoot 'backend\target') -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
 $nodeModules = Test-Path (Join-Path $script:RepoRoot 'frontend\node_modules')
 if (Test-Path $registry) { Write-Ok '权重已就绪' } else { Write-Warn2 '缺权重：部署时会执行 scripts/fetch-weights.ps1' }
 if ($jar) { Write-Ok "后端 jar 已存在：$($jar.Name)" } else { Write-Warn2 '缺后端 jar：部署时会执行 mvn package' }
@@ -434,6 +465,9 @@ if (-not $SkipDeps) {
 
 $jar = Get-ChildItem -Path (Join-Path $script:RepoRoot 'backend\target') -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $SkipBuild -and -not $jar) {
+    if (-not $mvnExe) {
+        throw '需要 Maven 才能构建后端：请安装 Maven 3.9 的 Windows 二进制发行版（bin\mvn.cmd），或在 scripts\.env 把 MAVEN_BIN 指向 mvn.cmd；仅存在旧 jar 不能替代'
+    }
     Write-Host '    构建后端（mvn package）'
     Push-Location (Join-Path $script:RepoRoot 'backend')
     try {
