@@ -3,7 +3,7 @@
 .SYNOPSIS
     将 HDR Windows 原生栈注册为 NSSM 服务（需要管理员）。
 .DESCRIPTION
-    服务：HDRMySQL、HDRRedis、HDRModel、HDRBackend、HDRWorker、HDRFrontend。
+    服务：HDRMySQL、HDRRedis、HDRModel、HDRBackend、HDRWorker、HDRFrontend、HDRNginx。
     会自动停止当前用户进程、禁用登录自启快捷方式，安装后按依赖顺序启动并做端口检查。
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\install-services.ps1
@@ -55,7 +55,7 @@ function Env-Pairs([string[]]$keys) {
     return $pairs
 }
 
-$services = @('HDRMySQL', 'HDRRedis', 'HDRModel', 'HDRBackend', 'HDRWorker', 'HDRFrontend')
+$services = @('HDRMySQL', 'HDRRedis', 'HDRModel', 'HDRBackend', 'HDRWorker', 'HDRFrontend', 'HDRNginx')
 $mysqlExe = Get-Env 'MYSQLD_EXE' (Join-Path (Get-Env 'MYSQL_BASEDIR') 'bin\mysqld.exe')
 $mysqlBase = Get-Env 'MYSQL_BASEDIR' (Split-Path -Parent (Split-Path -Parent $mysqlExe))
 $mysqlData = Get-Env 'MYSQL_DATADIR' (Join-Path $runtime 'mysql\data')
@@ -67,6 +67,8 @@ $javaHome = Get-Env 'JAVA_HOME'
 $javaExe = Join-Path $javaHome 'bin\java.exe'
 $jar = Join-Path $root 'backend\target\hdr-backend-0.1.0-SNAPSHOT.jar'
 $viteEntry = Join-Path $root 'frontend\node_modules\vite\bin\vite.js'
+$nginxExe = 'D:\HDR-tools\nginx\nginx-1.27.5\nginx.exe'
+$nginxPrefix = 'D:/HDR-tools/nginx/nginx-1.27.5/'
 $weights = Get-Env 'WEIGHTS_DIR' (Join-Path $root 'model-service\weights')
 $registry = Get-Env 'MODEL_REGISTRY_PATH' (Join-Path $weights 'registry.json')
 $trainingData = Get-Env 'TRAINING_DATA_DIR' (Join-Path $root 'model-service\data\MNIST\raw')
@@ -82,17 +84,33 @@ function Invoke-Nssm([string[]]$NssmArgs) {
 }
 function Stop-ServiceIfExists([string]$name) {
     $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
-    if ($svc) {
-        if ($svc.Status -ne 'Stopped') {
-            & $NssmPath stop $name | Out-Null
-            for ($i = 0; $i -lt 30; $i++) {
-                Start-Sleep -Milliseconds 500
-                $svc.Refresh()
-                if ($svc.Status -eq 'Stopped') { break }
-            }
+    if (-not $svc) { return }
+    if ($svc.Status -ne 'Stopped') {
+        & sc.exe stop $name | Out-Null
+        for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            $svc.Refresh()
+            if ($svc.Status -eq 'Stopped') { break }
         }
-        & $NssmPath remove $name confirm | Out-Null
     }
+    # NSSM 有时不响应 SCM stop；强制结束服务进程树后再删除。
+    if ($svc.Status -ne 'Stopped') {
+        $svcInfo = Get-CimInstance Win32_Service -Filter "Name='$name'" -ErrorAction SilentlyContinue
+        if ($svcInfo -and $svcInfo.ProcessId -gt 0) {
+            & taskkill.exe /T /F /PID $svcInfo.ProcessId 2>$null | Out-Null
+            Start-Sleep -Seconds 2
+        }
+    }
+    & sc.exe delete $name | Out-Null
+    for ($i = 0; $i -lt 30; $i++) {
+        Start-Sleep -Seconds 1
+        if (-not (Get-Service -Name $name -ErrorAction SilentlyContinue)) { return }
+        $svcInfo = Get-CimInstance Win32_Service -Filter "Name='$name'" -ErrorAction SilentlyContinue
+        if ($i -eq 5 -and $svcInfo -and $svcInfo.ProcessId -gt 0) {
+            & taskkill.exe /T /F /PID $svcInfo.ProcessId 2>$null | Out-Null
+        }
+    }
+    throw "服务 $name 删除超时，仍存在"
 }
 function Wait-Port([int]$port, [int]$seconds = 90) {
     $deadline = (Get-Date).AddSeconds($seconds)
@@ -125,7 +143,8 @@ $targets = Get-CimInstance Win32_Process | Where-Object {
     ($_.Name -eq 'redis-server.exe') -or
     ($_.Name -eq 'java.exe' -and $_.CommandLine -match 'hdr-backend') -or
     ($_.Name -eq 'python.exe' -and ($_.CommandLine -match 'model-service\\serve.py' -or $_.CommandLine -match 'celery_app')) -or
-    ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'vite.js')
+    ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'vite.js') -or
+    ($_.Name -eq 'nginx.exe')
 }
 foreach ($proc in $targets) {
     try {
@@ -227,9 +246,23 @@ Install-Service -Name 'HDRFrontend' -Exe $node -Arguments (
     "`"$viteEntry`" --host 0.0.0.0 --port $webPort --strictPort"
 ) -WorkDir (Join-Path $root 'frontend') -Description 'HDR admin frontend (Vite)' -EnvPairs $frontendEnv -Deps 'HDRBackend'
 
+Install-Service -Name 'HDRNginx' -Exe $nginxExe -Arguments (
+    "-p `"$nginxPrefix`" -c conf/nginx.conf"
+) -WorkDir (Split-Path -Parent $nginxExe) -Description 'HDR host reverse proxy (80/443)' -EnvPairs @() -Deps 'HDRBackend'
+
+# Allow 80/443 inbound; mini program needs public HTTPS, local admin can restrict later.
+foreach ($port in @(80, 443)) {
+    $ruleName = "HDR-Proxy-$port"
+    if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Action Allow -Protocol TCP `
+            -LocalPort $port -Profile Domain, Private, Public `
+            -Description "HDR host reverse proxy TCP $port" | Out-Null
+    }
+}
+
 # 4. 按依赖启动
 Write-Host '== 启动服务 ==' -ForegroundColor Cyan
-foreach ($name in @('HDRMySQL', 'HDRRedis', 'HDRModel', 'HDRBackend', 'HDRWorker', 'HDRFrontend')) {
+foreach ($name in @('HDRMySQL', 'HDRRedis', 'HDRModel', 'HDRBackend', 'HDRWorker', 'HDRFrontend', 'HDRNginx')) {
     & $NssmPath start $name | Out-Null
     $svc = Get-Service -Name $name
     for ($i = 0; $i -lt 60; $i++) {
@@ -248,7 +281,9 @@ $checks = @(
     @{ Name = 'Redis'; Port = $redisPort },
     @{ Name = 'Model'; Port = $modelPort },
     @{ Name = 'Backend'; Port = $serverPort },
-    @{ Name = 'Frontend'; Port = $webPort }
+    @{ Name = 'Frontend'; Port = $webPort },
+    @{ Name = 'ProxyHTTP'; Port = 80 },
+    @{ Name = 'ProxyHTTPS'; Port = 443 }
 )
 $failed = @()
 foreach ($c in $checks) {

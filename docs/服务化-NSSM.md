@@ -2,7 +2,7 @@
 
 > 日期：2026-12-03
 > 环境：Windows 11，原生栈
-> 状态：**六个服务已注册并运行（Automatic）**；重启验证待做。
+> 状态：**七个服务已注册并运行（Automatic）**；重启验证待做。
 
 ## 前置
 
@@ -20,6 +20,7 @@
 | `HDRBackend` | JDK17 `java.exe` | 8080 | MySQL、Redis、Model |
 | `HDRWorker` | `.venv\Scripts\python.exe -m celery` | — | Redis、Backend |
 | `HDRFrontend` | `node.exe` + Vite | 5173 | Backend |
+| `HDRNginx` | `nginx.exe`（宿主反代） | 80 / 443 | Backend |
 
 全部 `StartType=Automatic`，由 NSSM 托管；程序退出后 5 秒重启。
 
@@ -41,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-services.ps1 -Uninstall
 
 1. 停止现有用户进程（mysqld/redis/模型/后端/worker/Vite）；
 2. 禁用 Startup 登录自启快捷方式（重命名为 `.disabled`）；
-3. 注册/重装 6 个 NSSM 服务；
+3. 注册/重装 7 个 NSSM 服务；
 4. 按依赖顺序启动并等待端口就绪；
 5. 写日志到 `D:\HDR-runtime\logs\install-services.log`。
 
@@ -55,7 +56,7 @@ HDRMySQL    Running  Automatic
 HDRRedis    Running  Automatic
 HDRWorker   Running  Automatic
 
-13316 / 16379 / 5001 / 8080 / 5173 均在监听
+13316 / 16379 / 5001 / 8080 / 5173 / 80 / 443 均在监听
 worker heartbeat = 1
 /admin 登录与识别正常，modelVersion=w4-task-8-a1
 ```
