@@ -542,7 +542,8 @@ if ($SkipFrontend) {
     if ($existing) {
         Write-Skip "端口已在监听（PID $existing），跳过启动"
     } else {
-        $args = @($viteEntry, '--host', '127.0.0.1', '--port', "$webPort", '--strictPort')
+        $viteHost = Get-EnvValue 'WEB_HOST' '127.0.0.1'
+        $args = @($viteEntry, '--host', $viteHost, '--port', "$webPort", '--strictPort')
         [void](Start-Managed -Name 'frontend' -FilePath $node -Arguments $args -WorkingDirectory $frontendDir)
         $url = "http://127.0.0.1:$webPort/"
         if (-not (Wait-HttpOk -Url $url -Seconds $TimeoutSeconds -Name '前端')) {
