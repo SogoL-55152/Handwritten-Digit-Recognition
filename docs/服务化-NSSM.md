@@ -4,6 +4,12 @@
 > 环境：Windows 11，原生栈
 > 状态：**六个服务已注册并运行（Automatic）**；重启验证待做。
 
+## 前置
+
+- NSSM 2.24 win64：`D:\HDR-tools\nssm\nssm-2.24\win64\nssm.exe`
+- 下载：`https://nssm.cc/release/nssm-2.24.zip`
+- 放在其他路径时：`scripts\install-services.ps1 -NssmPath <nssm.exe 路径>`
+
 ## 服务清单
 
 | 服务名 | 进程 | 端口 | 依赖 |
