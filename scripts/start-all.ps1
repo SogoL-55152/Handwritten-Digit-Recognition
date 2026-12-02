@@ -18,6 +18,9 @@
 .PARAMETER Build
     启动前先构建：npm ci（node_modules 缺失时）+ mvn package -DskipTests。
 
+.PARAMETER SkipBuild
+    不构建后端 jar，直接使用现有 jar；jar 缺失时报错，jar 早于源码时明确告警。
+
 .PARAMETER SkipWorker
     不启动 Celery 训练 worker（只做识别、不做训练时可用）。
 
@@ -42,6 +45,7 @@ param(
     [string]$EnvFile,
     [string]$Runtime,
     [switch]$Build,
+    [switch]$SkipBuild,
     [switch]$SkipWorker,
     [switch]$SkipFrontend,
     [switch]$RestartWorker,
@@ -338,7 +342,8 @@ $jarItem = Get-Item -LiteralPath $jar -ErrorAction SilentlyContinue
 $jarStale = $false
 if ($jarItem) {
     $sources = @()
-    $srcDir = Join-Path $script:RepoRoot 'backend\src'
+    $srcDir = Join-Path $script:RepoRoot 'backend\src\main'
+    if (-not (Test-Path -LiteralPath $srcDir)) { $srcDir = Join-Path $script:RepoRoot 'backend\src' }
     $pom = Join-Path $script:RepoRoot 'backend\pom.xml'
     if (Test-Path -LiteralPath $srcDir) { $sources += Get-ChildItem -LiteralPath $srcDir -Recurse -File -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $pom) { $sources += Get-Item -LiteralPath $pom }
@@ -347,9 +352,16 @@ if ($jarItem) {
         $jarStale = $jarItem.LastWriteTimeUtc -lt $newest.LastWriteTimeUtc
     }
 }
-if ($jarStale) { Write-Warn "后端 jar 早于源码，将重新构建" }
+if ($jarStale -and -not $SkipBuild) { Write-Warn "后端 jar 早于源码，将重新构建" }
 
-if ($Build -or -not $jarItem -or $jarStale) {
+if ($SkipBuild) {
+    Write-Step "构建后端 jar（按 -SkipBuild 跳过）"
+    if (-not $jarItem) {
+        Write-Host "指定 -SkipBuild，但后端 jar 不存在：$jar" -ForegroundColor Red
+        exit 1
+    }
+    if ($jarStale) { Write-Warn "按 -SkipBuild 使用早于源码的旧 jar" }
+} elseif ($Build -or -not $jarItem -or $jarStale) {
     Write-Step "构建后端 jar（mvn package -DskipTests）"
     if (-not $mvn) {
         Write-Host "找不到 Maven：请安装 Maven 3.9 的 Windows 二进制发行版（bin\mvn.cmd），或在 scripts/.env 里把 MAVEN_BIN 指向 mvn.cmd" -ForegroundColor Red

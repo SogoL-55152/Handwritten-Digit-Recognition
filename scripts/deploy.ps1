@@ -137,7 +137,8 @@ function Test-JarStale {
     if (-not $JarPath -or -not (Test-Path -LiteralPath $JarPath)) { return $false }
     $jarItem = Get-Item -LiteralPath $JarPath
     $files = @()
-    $srcDir = Join-Path $script:RepoRoot 'backend\src'
+    $srcDir = Join-Path $script:RepoRoot 'backend\src\main'
+    if (-not (Test-Path -LiteralPath $srcDir)) { $srcDir = Join-Path $script:RepoRoot 'backend\src' }
     $pom = Join-Path $script:RepoRoot 'backend\pom.xml'
     if (Test-Path -LiteralPath $srcDir) { $files += Get-ChildItem -LiteralPath $srcDir -Recurse -File -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $pom) { $files += Get-Item -LiteralPath $pom }
@@ -482,6 +483,9 @@ if (-not $SkipDeps) {
 
 $jar = Get-ChildItem -Path (Join-Path $script:RepoRoot 'backend\target') -Filter '*.jar' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($jar) { $jarStale = Test-JarStale -JarPath $jar.FullName } else { $jarStale = $false }
+if ($SkipBuild -and -not $jar) {
+    throw '指定 -SkipBuild，但 backend\target 下没有后端 jar；请先构建，或去掉 -SkipBuild'
+}
 if ($SkipBuild -and $jarStale) {
     Write-Warn2 '按 -SkipBuild 跳过构建，将运行早于源码的旧 jar'
 }
@@ -531,6 +535,7 @@ if ($ClearRenderCache) {
 Write-Step '⑥ 启动服务'
 $startArgs = @('-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'start-all.ps1'), '-EnvFile', $script:EnvPath)
 if ($SkipFrontend) { $startArgs += '-SkipFrontend' }
+if ($SkipBuild) { $startArgs += '-SkipBuild' }
 $previous = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
 try {
