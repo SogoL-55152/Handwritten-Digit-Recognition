@@ -71,6 +71,7 @@ jobs:
           EOF
           curl -fsSL "https://github.com/SogoL-55152/Handwritten-Digit-Recognition/releases/download/weights-v1/hdr-weights-baseline-v1.zip" -o /tmp/weights.zip
           unzip -q /tmp/weights.zip -d model-service/weights
+          chmod -R a+rX model-service/weights
           echo "b117effe9fea65fcaded033ed974b2bb9e2a9a2aca7621410443acd062edc5ef  model-service/weights/w4-train/8/checkpoint.pt" | sha256sum -c -
       - name: Compose config
         run: docker compose config -q
