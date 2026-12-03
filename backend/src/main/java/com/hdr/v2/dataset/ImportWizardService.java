@@ -455,11 +455,11 @@ public class ImportWizardService {
             if (samples.size() < 6) samples.add(dir.relativize(file).toString().replace('\\', '/'));
         }
         String note = switch (format) {
-            case "folder" -> "识别为「按类别分文件夹」：子目录名必须是 0–9";
+            case "folder" -> "识别为「文件名优先 + 0–9 目录兜底」：先取文件名中的一位数字，取不到再用首段目录名";
             case "csv" -> csv != null && csv.matched()
                     ? "识别为「CSV 标签」：文件列「" + csv.fileColumn() + "」、标签列「" + csv.labelColumn() + "」"
                     : "识别为「CSV 标签」：表头没匹配上，请在下面手动选择文件列与标签列";
-            default -> "识别为「文件名带标签」：取文件名中第一个数字作为标签";
+            default -> "识别为「文件名带标签」：取文件名中第一个独立的一位数字";
         };
         SelfCheckOutcome outcome = total == 0 ? null : selfCheck(workspaceId, files, dir, format, skipped);
         CsvInfo info = csv == null ? null : new CsvInfo(csv.fileName(), csv.columns(), csv.rows(),
@@ -731,13 +731,43 @@ public class ImportWizardService {
         return csvCache.computeIfAbsent(key, ignored -> readCsv(dir, mapping));
     }
 
+    /**
+     * 文件名里的「一位独立数字」：前后都不能紧挨数字。
+     * 这样 `7.png`、`3_001.png`、`img7.png`、`20240101_3.png` 会取到 7/3/7/3，
+     * 而 `07.png`、`0012.png` 因为数字连写不被采纳（避免把 10 判成 1）。
+     */
+    static Integer digitFromFileName(String fileName) {
+        if (fileName == null || fileName.isEmpty()) return null;
+        Matcher matcher = DIGIT_IN_NAME.matcher(fileName);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : null;
+    }
+
+    /** 相对路径首段是 0–9 时作为标签；否则 null。 */
+    static Integer digitFromFolder(String relativePath) {
+        if (relativePath == null || relativePath.isEmpty()) return null;
+        int slash = relativePath.indexOf('/');
+        String head = slash >= 0 ? relativePath.substring(0, slash) : "";
+        return head.matches("[0-9]") ? Integer.parseInt(head) : null;
+    }
+
+    /**
+     * 「选择文件夹」/「上传 zip」共用的标签口径：**先取文件名中的一位数字，取不到再退回首段 0–9 目录名**。
+     * 两条入口都走这里，保证同一批数据从哪里导进来的结果一致。
+     */
+    static Integer labelFromPath(String fileName, String relativePath) {
+        Integer fromName = digitFromFileName(fileName);
+        return fromName != null ? fromName : digitFromFolder(relativePath);
+    }
+
+    private static final Pattern DIGIT_IN_NAME = Pattern.compile("(?:^|[^0-9])([0-9])(?:[^0-9]|$)");
+
     private Integer labelOf(Path dir, Path file, String format, Map<String, Integer> skipped,
                             Map<String, Integer> csvLabels) {
         String relative = dir.relativize(file).toString().replace('\\', '/');
-        if ("folder".equals(format)) {
-            String head = relative.contains("/") ? relative.substring(0, relative.indexOf('/')) : "";
-            if (head.matches("[0-9]")) return Integer.parseInt(head);
-            skipped.merge("目录名不是 0–9", 1, Integer::sum);
+        if ("folder".equals(format) || "filename".equals(format)) {
+            Integer label = labelFromPath(file.getFileName().toString(), relative);
+            if (label != null) return label;
+            skipped.merge("文件名和目录里都没有可用标签", 1, Integer::sum);
             return null;
         }
         if ("csv".equals(format)) {
@@ -745,8 +775,8 @@ public class ImportWizardService {
             if (label == null) skipped.merge("csv 里没有这个文件", 1, Integer::sum);
             return label;
         }
-        Matcher matcher = Pattern.compile("(?:^|[^0-9])([0-9])(?:[^0-9]|$)").matcher(file.getFileName().toString());
-        if (matcher.find()) return Integer.parseInt(matcher.group(1));
+        Integer label = digitFromFileName(file.getFileName().toString());
+        if (label != null) return label;
         skipped.merge("文件名里没有数字", 1, Integer::sum);
         return null;
     }

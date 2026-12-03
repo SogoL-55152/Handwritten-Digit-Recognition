@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useUserStore } from '@/stores/user.js'
 import { useWorkspaceStore } from '@/stores/workspace.js'
-import { allVersions, buildVersion, cancelImportJob, claimSamples, createDataset, createImportJob, datasetReferences, deleteDataset, deleteVersion, importBatches, importJob, importSamples, listDatasets, listVersions, removeVersionSample, rollbackBatch, sampleImage, updateDataset, uploadFolder, versionSamples, versionStats, wizardPreview, wizardZipPreview } from '@/api/datasets.js'
+import { allVersions, buildVersion, cancelImportJob, claimSamples, createDataset, createImportJob, datasetReferences, deleteDataset, deleteVersion, importBatches, importJob, importSamples, listDatasets, listVersions, removeVersionSample, rollbackBatch, sampleImage, updateDataset, uploadFolder, versionSamples, versionStats, wizardZipPreview } from '@/api/datasets.js'
 import { buildPayload, labelRows, nextVersion, splitHints, splitRows, splitSourceOptions } from '@/datasets/format.js'
 import { batchOf, groupByFolder, importSummary, progressText } from '@/datasets/import.js'
 import { jobPercent, isTerminalJob, jobStatusText } from '@/datasets/job.js'
@@ -19,7 +19,7 @@ const state = reactive({
   deleteBlocked: '', refsOpen: false, refsLoading: false, refs: [],
   editing: false, editForm: { name: '', description: '' },
   folder: { busy: false, progress: '', result: null },
-  wizard: { open: false, busy: false, directory: '', preview: null, result: null, batches: [], zipFile: null, progress: 0, csvMapping: { fileColumn: '', labelColumn: '' }, job: null },
+  wizard: { open: false, busy: false, preview: null, result: null, batches: [], zipFile: null, progress: 0, csvMapping: { fileColumn: '', labelColumn: '' }, job: null },
   importSource: 'folder', localPreview: null, picked: null, upload: { busy: false, error: '', token: '', preview: null, detection: '' },
   sources: [], sourceOptions: [], sourceLimit: 20, sourceMode: 'SELF', sourceQuery: '',
   labelOpen: false, manualOpen: false,
@@ -33,21 +33,6 @@ const snapshot = () => ({ workspaceId: Number(workspace.active?.id || 0), sessio
 /** 文件夹选择用的隐藏 input（点击主按钮时触发）。 */
 const folderInput = ref(null)
 
-/** 三种来源各自适配哪些数据集形态（弹窗里直接显示，避免选错入口）。 */
-const SOURCE_NOTES = {
-  server: {
-    suits: ['按 0–9 分文件夹', 'CSV（name,label）', '文件名带标签', 'IDX（MNIST / EMNIST）'],
-    limits: '数据在服务器磁盘上；不受 5MB/张、200 张/批限制，几万张也能导；IDX 只有这个入口支持。'
-  },
-  zip: {
-    suits: ['按 0–9 分文件夹', 'CSV（name,label）', '文件名带标签', 'IDX（MNIST / EMNIST）'],
-    limits: '数据在别的机器上，需要打包上传；zip ≤500MB，解压后按目录结构自动识别；文件多时上传较慢。'
-  },
-  folder: {
-    suits: ['按 0–9 分文件夹（只支持这一种）'],
-    limits: '浏览器直接读取本机文件夹；单张 ≤5MB、单批 20 张、一次最多 200 张；不支持 CSV / 文件名标签 / IDX。'
-  }
-}
 const selectedDataset = computed(() => state.datasets.find((item) => item.id === state.selectedId) || null)
 const selectedVersion = computed(() => state.versions.find((item) => item.id === state.selectedVersionId) || null)
 
@@ -465,22 +450,7 @@ const confirmUpload = () => {
   return startJob({ token: state.upload.token, sourceKind: 'UPLOAD' })
 }
 
-async function previewWizard() {
-  if (!state.wizard.directory.trim()) return
-  state.wizard.busy = true
-  state.error = ''
-  state.wizard.result = null
-  try {
-    state.wizard.preview = await wizardPreview(snapshot(), state.wizard.directory.trim(), state.wizard.csvMapping)
-    syncCsvMapping()
-  } catch (error) {
-    state.error = error?.message || '试运行失败'
-  } finally {
-    state.wizard.busy = false
-  }
-}
-
-/** 预览回来后，把后端解析出的列名回填到下拉，用户可改完再试运行。 */
+/** 预览回来后，把后端解析出的列名回填到下拉，用户可改完再导入。 */
 function syncCsvMapping() {
   const csv = state.wizard.preview?.csv
   if (!csv) return
@@ -589,14 +559,10 @@ async function cancelJob() {
 
 const commitZip = () => {
   if (!state.selectedId || !state.wizard.preview?.token) return
-  return startJob({ token: state.wizard.preview.token, sourceKind: 'ZIP' })
-}
-
-const commitWizard = () => {
-  if (!state.selectedId || !state.wizard.preview) return
+  // zip 预览接口不带映射参数，列映射在提交时按这份配置生效。
   return startJob({
-    directory: state.wizard.directory.trim(),
-    sourceKind: 'DIRECTORY',
+    token: state.wizard.preview.token,
+    sourceKind: 'ZIP',
     fileColumn: state.wizard.csvMapping.fileColumn || null,
     labelColumn: state.wizard.csvMapping.labelColumn || null
   })
@@ -738,7 +704,7 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
         <header class="modal-head">
           <div>
             <h3>导入数据集</h3>
-            <p class="muted">直接选文件夹即可：自动识别 0–9 子目录 / CSV / 文件名 / IDX</p>
+            <p class="muted">直接选文件夹即可：优先从文件名取标签，其次识别 0–9 子目录</p>
           </div>
           <button class="link" @click="closeWizard">关闭</button>
         </header>
@@ -755,23 +721,16 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
         <p v-if="state.upload.error" class="notice error">{{ state.upload.error }}</p>
 
         <details class="other-sources">
-          <summary>其他导入方式（zip / 服务器目录）</summary>
+          <summary>上传 zip（带标签的数据集）</summary>
           <div class="import-box">
-            <label class="field"><span>上传 zip（≤500MB）</span>
+            <label class="field"><span>选择 .zip（≤500MB，支持 0–9 目录 / CSV(name,label) / 文件名带标签 / IDX）</span>
               <input type="file" accept=".zip" @change="previewZip" />
             </label>
             <p v-if="state.wizard.progress" class="hint">上传中 {{ state.wizard.progress }}%…</p>
-            <button v-if="!state.wizard.preview?.token" class="primary"
-                    :disabled="state.wizard.busy || !state.selectedId || !state.wizard.preview" @click="commitWizard">
-              {{ state.selectedId ? '确认导入（服务器目录）' : '先选中数据集' }}
+            <button class="primary"
+                    :disabled="state.wizard.busy || !state.selectedId || !state.wizard.preview?.token" @click="commitZip">
+              {{ state.selectedId ? '确认导入（zip）' : '先选中数据集' }}
             </button>
-            <button v-else class="primary" :disabled="state.wizard.busy || !state.selectedId" @click="commitZip">确认导入（zip）</button>
-          </div>
-          <div class="import-box">
-            <label class="field field-wide"><span>服务器目录（仅同机可用）</span>
-              <input v-model="state.wizard.directory" placeholder="例如 D:\\datasets\\my-digits" />
-            </label>
-            <button :disabled="state.wizard.busy || !state.wizard.directory.trim()" @click="previewWizard">试运行</button>
           </div>
         </details>
 
@@ -814,9 +773,9 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
                     <option v-for="column in preview.csv.columns" :key="'l' + column" :value="column">{{ column }}</option>
                   </select>
                 </label>
-                <button :disabled="state.wizard.busy" @click="previewWizard">用这个映射重新试运行</button>
                 <button :disabled="state.wizard.busy" @click="resetCsvMapping">恢复自动识别</button>
               </div>
+              <p class="hint">改了列映射不需要重新试运行，点「确认导入（zip）」时按这份映射生效。</p>
             </div>
 
             <div v-if="preview.cutSamples?.length" class="cut-samples">
@@ -870,9 +829,6 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
             {{ importBlocked || '确认导入' }}
           </button>
           <button v-else-if="state.wizard.preview?.token" class="primary" :disabled="state.wizard.busy || Boolean(importBlocked)" @click="commitZip">确认导入（zip）</button>
-          <button v-else class="primary" :disabled="state.wizard.busy || Boolean(importBlocked) || !state.wizard.preview" @click="commitWizard">
-            {{ importBlocked || '确认导入' }}
-          </button>
         </footer>
       </section>
     </div>

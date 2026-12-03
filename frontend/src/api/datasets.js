@@ -78,16 +78,6 @@ export const deleteVersion = (snapshot, datasetId, versionId) =>
   request.delete(`${base(snapshot)}/datasets/${encodeURIComponent(datasetId)}/versions/${encodeURIComponent(versionId)}`,
     { authSession: snapshot.session, silent: true })
 
-// CSV 导入时 fileColumn/labelColumn 指定列映射；留空则后端按表头自动猜
-export const wizardPreview = (snapshot, directory, mapping = {}) =>
-  request.post(`${base(snapshot)}/datasets/import-wizard/preview`,
-    { directory, fileColumn: mapping.fileColumn || null, labelColumn: mapping.labelColumn || null },
-    { authSession: snapshot.session, silent: true })
-
-export const wizardCommit = (snapshot, datasetId, directory, mapping = {}) =>
-  request.post(`${base(snapshot)}/datasets/${encodeURIComponent(datasetId)}/import-wizard`,
-    { directory, fileColumn: mapping.fileColumn || null, labelColumn: mapping.labelColumn || null },
-    { authSession: snapshot.session, silent: true, timeout: 600000 })
 
 export const importBatches = (snapshot) =>
   request.get(`${base(snapshot)}/import-batches`, { authSession: snapshot.session, silent: true })
