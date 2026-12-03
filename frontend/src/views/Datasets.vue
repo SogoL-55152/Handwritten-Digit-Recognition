@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useUserStore } from '@/stores/user.js'
 import { useWorkspaceStore } from '@/stores/workspace.js'
-import { allVersions, buildVersion, cancelImportJob, claimSamples, createDataset, createImportJob, datasetReferences, deleteDataset, deleteVersion, importBatches, importJob, importSamples, listDatasets, listVersions, removeVersionSample, rollbackBatch, sampleImage, updateDataset, uploadFolder, versionSamples, versionStats, wizardZipPreview } from '@/api/datasets.js'
+import { allVersions, buildVersion, cancelImportJob, claimSamples, createDataset, createImportJob, datasetReferences, deleteDataset, deleteVersion, importBatches, importJob, importSamples, listDatasets, listVersions, rollbackBatch, sampleImage, updateDataset, uploadFolder, versionSamples, versionStats, wizardZipPreview } from '@/api/datasets.js'
 import { buildPayload, labelRows, nextVersion, splitHints, splitRows, splitSourceOptions } from '@/datasets/format.js'
 import { batchOf, groupByFolder, importSummary, progressText } from '@/datasets/import.js'
 import { jobPercent, isTerminalJob, jobStatusText } from '@/datasets/job.js'
@@ -334,22 +334,6 @@ async function removeDataset() {
     } else {
       state.error = message
     }
-  } finally {
-    state.busy = false
-  }
-}
-
-async function removeSample(item) {
-  if (!state.selectedId || !state.selectedVersionId) return
-  state.busy = true
-  state.error = ''
-  try {
-    await removeVersionSample(snapshot(), state.selectedId, state.selectedVersionId, item.sampleId)
-    state.notice = '样本已删除'
-    await loadVersionData()
-    await loadDatasets()
-  } catch (error) {
-    state.error = error?.message || '删除样本失败'
   } finally {
     state.busy = false
   }
@@ -1000,8 +984,6 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
                   <span v-else-if="imageFailed[item.id]" class="sample-placeholder" title="原图已丢失，无法预览">原图缺失</span>
                   <span v-else class="sample-placeholder">无图</span>
                   <span class="split-badge" :class="splitClass(item.split)">{{ item.split }}</span>
-                  <button class="sample-delete" type="button" :disabled="state.busy"
-                          title="从版本中删除该样本" @click.stop="removeSample(item)">×</button>
                 </div>
                 <figcaption>
                   <strong>{{ item.label }}</strong>
