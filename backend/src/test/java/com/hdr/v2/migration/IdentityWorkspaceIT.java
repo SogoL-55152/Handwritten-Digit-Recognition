@@ -4,6 +4,8 @@ import com.hdr.v2.V2Exception;
 import com.hdr.v2.auth.AuthDtos;
 import com.hdr.v2.auth.V2AuthService;
 import com.hdr.v2.auth.V2TokenService;
+import com.hdr.v2.collection.CollectedSampleService;
+import com.hdr.v2.dataset.DatasetService;
 import com.hdr.v2.workspace.WorkspaceService;
 import com.hdr.v2.assets.CatalogueService;
 import com.hdr.v2.platform.MySqlRateLimiter;
@@ -448,6 +450,58 @@ class IdentityWorkspaceIT {
         return new RecognitionService(jdbc, new CatalogueService(jdbc), workspaces, model,
                 mock(RateLimiter.class), new W2Limits(3, 60), new com.fasterxml.jackson.databind.ObjectMapper(),
                 new com.hdr.v2.recognition.RecognitionImageStore("target/test-recognition-images"));
+    }
+
+    @Test
+    void recognitionClaimBuildsASeparateVersionFromNewAndPreviouslyClaimedSamples() {
+        var session = register();
+        long workspaceId = Long.parseLong(session.defaultWorkspaceId());
+        long userId = auth.authenticate(session.token()).userId();
+        var tx = new TransactionTemplate(context.getBean(DataSourceTransactionManager.class));
+        var datasets = new DatasetService(jdbc, workspaces, mock(CollectedSampleService.class),
+                "target/test-training-data", "target/test-recognition-images");
+        long datasetId = tx.execute(status -> Long.parseLong((String)
+                datasets.createDataset(workspaceId, userId, "Dataset A", "").get("id")));
+        long otherId = tx.execute(status -> Long.parseLong((String)
+                datasets.createDataset(workspaceId, userId, "Dataset B", "").get("id")));
+        long imported = insertCollectedFixture(workspaceId, userId, "IMPORT", datasetId, 4, null);
+        long previouslyClaimed = insertCollectedFixture(workspaceId, userId, "WEB", datasetId, 7, null);
+        long pending = insertCollectedFixture(workspaceId, userId, "MINIPROGRAM", null, null, "24");
+        long ownedByOther = insertCollectedFixture(workspaceId, userId, "WEB", otherId, 9, null);
+        var original = tx.execute(status -> datasets.createVersion(workspaceId, userId, datasetId,
+                new DatasetService.BuildCommand("v1", "RANDOM", 0, 0, null, null, null, null)));
+
+        var result = tx.execute(status -> datasets.claimRecognition(workspaceId, userId, datasetId));
+
+        assertEquals(1, result.claimed());
+        assertEquals("v2", result.version().version());
+        assertEquals(2, result.version().sampleCount());
+        assertEquals(List.of(previouslyClaimed, pending), versionSampleIds(result.version().id()));
+        assertEquals(List.of(imported, previouslyClaimed), versionSampleIds(original.id()));
+        assertEquals(datasetId, sampleDatasetId(imported));
+        assertEquals(datasetId, sampleDatasetId(pending));
+        assertEquals(otherId, sampleDatasetId(ownedByOther));
+        assertNull(tx.execute(status -> datasets.claimRecognition(workspaceId, userId,
+                Long.parseLong((String) datasets.createDataset(workspaceId, userId, "Empty", "").get("id")))).version());
+    }
+
+    private long insertCollectedFixture(long workspaceId, long userId, String source, Long datasetId, Integer label, String text) {
+        String digest = UUID.randomUUID().toString().replace("-", "").repeat(2);
+        jdbc.update("""
+                INSERT INTO t_collected_sample(workspace_id,creator_id,source,source_dataset_id,label,label_text,
+                    sample_kind,image_digest,artifact_path,size_bytes,content_type,consent)
+                VALUES(?,?,?,?,?,?,?,?,?,1,'image/png',1)
+                """, workspaceId, userId, source, datasetId, label, text, text == null ? "SINGLE" : "MULTI", digest, digest + ".png");
+        return jdbc.queryForObject("SELECT id FROM t_collected_sample WHERE image_digest=?", Long.class, digest);
+    }
+
+    private List<Long> versionSampleIds(String versionId) {
+        return jdbc.queryForList("SELECT sample_id FROM t_v2_dataset_sample WHERE version_id=? ORDER BY sample_id",
+                Long.class, Long.parseLong(versionId));
+    }
+
+    private Long sampleDatasetId(long sampleId) {
+        return jdbc.queryForObject("SELECT source_dataset_id FROM t_collected_sample WHERE id=?", Long.class, sampleId);
     }
 
     private AuthDtos.Session register() {

@@ -43,6 +43,7 @@ public class TrainingService {
                            String errorCategory, String errorMessage, String queuedAt, String startedAt,
                            String finishedAt, String datasetVersionId, Integer prepareProgress, JsonNode metrics) {}
     private static final Logger LOG = LoggerFactory.getLogger(TrainingService.class);
+    private static final int MAX_EPOCHS = 100;
 
     @Value("${hdr.training.stale-queued-minutes:3}")
     private int staleQueuedMinutes;
@@ -263,7 +264,7 @@ public class TrainingService {
         if (!(metrics instanceof Map<?, ?> map)) return;
         if (!(map.get("epoch") instanceof Number epochNumber)) return;
         int epoch = epochNumber.intValue();
-        if (epoch < 1 || epoch > 99) return;
+        if (epoch < 1 || epoch > MAX_EPOCHS) return;
         jdbc.update("""
                 INSERT INTO t_v2_training_metric(task_id,attempt,epoch,loss,raw_mnist,canvas_simulated,photo_simulated)
                 VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE loss=VALUES(loss), raw_mnist=VALUES(raw_mnist),
@@ -346,7 +347,8 @@ public class TrainingService {
         int epochs = require(request.epochs(), "epochs");
         int samples = require(request.samples(), "samples");
         int batch = require(request.batchSize(), "batchSize");
-        if (epochs < 1 || epochs > 100) throw new V2Exception(400, "epochs 必须在 1..100", "VALIDATION");
+        if (epochs < 1 || epochs > MAX_EPOCHS)
+            throw new V2Exception(400, "epochs 必须在 1.." + MAX_EPOCHS, "VALIDATION");
         if (samples < 1000 || samples > 60000) throw new V2Exception(400, "samples 必须在 1000..60000", "VALIDATION");
         if (batch != 32 && batch != 64 && batch != 128) throw new V2Exception(400, "batchSize 必须是 32/64/128", "VALIDATION");
         if (request.learningRate() == null || !(request.learningRate() > 0) || request.learningRate() > 0.1

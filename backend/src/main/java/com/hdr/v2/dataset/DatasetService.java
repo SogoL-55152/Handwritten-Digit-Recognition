@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -40,6 +41,12 @@ public class DatasetService {
      */
     public record BuildCommand(String version, String splitRule, Integer valPercent, Integer testPercent,
                                Integer label, String kind, List<Source> sources, Long preserveSplitFrom) {}
+    public record RecognitionClaim(int claimed, Version version) {}
+
+    private static final String LABELED_RECOGNITION_SAMPLES = """
+            workspace_id=? AND source IN ('WEB', 'MINIPROGRAM') AND consent=1
+              AND (label IS NOT NULL OR label_text IS NOT NULL)
+            """;
 
     private final JdbcTemplate jdbc;
     private final WorkspaceService spaces;
@@ -87,7 +94,7 @@ public class DatasetService {
     @Transactional
     public Version createVersion(long workspaceId, long userId, long datasetId, BuildCommand command) {
         spaces.requireMember(workspaceId, userId);
-        requireDataset(workspaceId, datasetId);
+        lockDataset(workspaceId, datasetId);
         String version = token(command == null ? null : command.version());
         String splitRule = command.splitRule() == null || command.splitRule().isBlank() ? "WRITER" : command.splitRule();
         if (!"WRITER".equals(splitRule) && !"RANDOM".equals(splitRule))
@@ -95,10 +102,8 @@ public class DatasetService {
         int val = percent(command.valPercent(), 15);
         int test = percent(command.testPercent(), 15);
         if (val + test > 60) throw new V2Exception(400, "验证集与测试集合计不能超过 60%", "VALIDATION");
-        Integer existing = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM t_v2_dataset_version WHERE dataset_id=? AND version=?",
-                Integer.class, datasetId, version);
-        if (existing != null && existing > 0) throw new V2Exception(409, "该版本已存在", "DATASET_VERSION_EXISTS");
+        if (lockedVersionNames(datasetId).contains(version.toLowerCase(Locale.ROOT)))
+            throw new V2Exception(409, "该版本已存在", "DATASET_VERSION_EXISTS");
 
         // 沿用旧划分：来源必须是同一数据集里已就绪的版本，否则宁可报错也不要悄悄重新划分
         Long preserveSplitFrom = command == null ? null : command.preserveSplitFrom();
@@ -113,6 +118,11 @@ public class DatasetService {
 
         List<Map<String, Object>> selected = selectSamples(workspaceId, datasetId, command);
         if (selected.isEmpty()) throw new V2Exception(400, "没有符合条件的样本，请先在识别页采集", "NO_SAMPLES");
+        return writeVersion(workspaceId, userId, datasetId, version, splitRule, val, test, preserveSplitFrom, selected);
+    }
+
+    private Version writeVersion(long workspaceId, long userId, long datasetId, String version, String splitRule,
+                                 int val, int test, Long preserveSplitFrom, List<Map<String, Object>> selected) {
         Set<String> writerKeys = new HashSet<>();
         for (Map<String, Object> row : selected) writerKeys.add(String.valueOf(row.get("creator_id")));
         // 按书写者划分的前提是有足够多的书写者；只有一两个人时划分会退化成单侧
@@ -158,16 +168,46 @@ public class DatasetService {
         return version(workspaceId, id);
     }
 
-    /** 把"识别页采集"的样本（没有归属）归入本数据集，返回归入数量。 */
+    /** 归入无归属的识别样本，并从本数据集的识别样本生成独立版本。 */
     @Transactional
-    public int claimRecognition(long workspaceId, long userId, long datasetId) {
+    public RecognitionClaim claimRecognition(long workspaceId, long userId, long datasetId) {
         spaces.requireMember(workspaceId, userId);
-        requireDataset(workspaceId, datasetId);
-        return jdbc.update("""
+        if (!"WORKSPACE".equals(lockDataset(workspaceId, datasetId)))
+            throw new V2Exception(409, "公共数据集不能修改", "DATASET_PUBLIC");
+        int claimed = jdbc.update("""
                 UPDATE t_collected_sample SET source_dataset_id=?
-                WHERE workspace_id=? AND source_dataset_id IS NULL AND consent=1
-                  AND (label IS NOT NULL OR label_text IS NOT NULL)
-                """, datasetId, workspaceId);
+                WHERE source_dataset_id IS NULL AND
+                """ + LABELED_RECOGNITION_SAMPLES, datasetId, workspaceId);
+        List<Map<String, Object>> selected = jdbc.queryForList("""
+                SELECT id, creator_id, label, label_text, sample_kind FROM t_collected_sample
+                WHERE source_dataset_id=? AND
+                """ + LABELED_RECOGNITION_SAMPLES + " ORDER BY id FOR UPDATE", datasetId, workspaceId);
+        if (selected.isEmpty()) return new RecognitionClaim(0, null);
+
+        Set<String> existing = lockedVersionNames(datasetId);
+        int number = 1;
+        while (existing.contains("v" + number)) number++;
+        Version version = writeVersion(workspaceId, userId, datasetId, "v" + number, "RANDOM", 15, 15, null, selected);
+        return new RecognitionClaim(claimed, version);
+    }
+
+    /** 同一数据集的手动建版和自动建版共用这把行锁。 */
+    private String lockDataset(long workspaceId, long datasetId) {
+        return jdbc.queryForList("""
+                SELECT scope FROM t_v2_dataset
+                WHERE id=? AND (scope='PUBLIC' OR (scope='WORKSPACE' AND workspace_id=?)) FOR UPDATE
+                """, String.class, datasetId, workspaceId).stream().findFirst()
+                .orElseThrow(() -> new V2Exception(404, "数据集不存在"));
+    }
+
+    private Set<String> lockedVersionNames(long datasetId) {
+        Set<String> names = new HashSet<>();
+        for (String name : jdbc.queryForList("""
+                SELECT version FROM t_v2_dataset_version WHERE dataset_id=? FOR UPDATE
+                """, String.class, datasetId)) {
+            names.add(name.toLowerCase(Locale.ROOT));
+        }
+        return names;
     }
 
     /** 改名/改描述：只允许工作空间数据集，名称在空间内保持唯一。 */

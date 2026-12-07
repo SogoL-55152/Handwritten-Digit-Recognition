@@ -127,6 +127,7 @@ TRAINING_FIELDS = {"epochs", "samples", "batchSize", "learningRate", "seed", "ph
                    "useEmnist", "initFrom", "datasetVersionId", "dataDir", "earlyStop", "patience",
                    "trainFrom", "trainableLayers", "aug", "domainSimulation"}
 MAX_TASK_ID = 19
+MAX_TRAINING_EPOCHS = 100
 
 
 def _validate_training_params(params):
@@ -152,8 +153,8 @@ def _validate_training_params(params):
 
 
     epochs, samples, batch = params["epochs"], params["samples"], params["batchSize"]
-    if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= 5:
-        return "epochs 必须在 1..5"
+    if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= MAX_TRAINING_EPOCHS:
+        return f"epochs 必须在 1..{MAX_TRAINING_EPOCHS}"
     if isinstance(samples, bool) or not isinstance(samples, int) or not 1000 <= samples <= 60000:
         return "samples 必须在 1000..60000"
     if isinstance(batch, bool) or batch not in (32, 64, 128):

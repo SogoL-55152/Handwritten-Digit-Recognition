@@ -94,7 +94,7 @@ async function loadDatasets() {
   }
 }
 
-async function selectDataset(id) {
+async function selectDataset(id, preferredVersionId = null) {
   state.selectedId = id
   state.selectedVersionId = null
   state.stats = null
@@ -105,7 +105,8 @@ async function selectDataset(id) {
     state.versions = await listVersions(snapshot(), id)
     await loadSourceOptions()
     state.buildForm.version = nextVersion(state.versions)
-    if (state.versions.length) await selectVersion(state.versions[0].id)
+    const version = state.versions.find((item) => item.id === preferredVersionId) || state.versions[0]
+    if (version) await selectVersion(version.id)
   } catch (error) {
     state.error = error?.message || '版本加载失败'
   }
@@ -260,14 +261,24 @@ async function autoBuildVersion() {
 
 async function claimRecognition() {
   if (!state.selectedId) return
+  const datasetId = state.selectedId
+  const scope = workspace.getSnapshot()
   state.busy = true
   state.error = ''
+  state.notice = ''
   try {
-    const result = await claimSamples(snapshot(), state.selectedId)
-    state.notice = `已把 ${result.claimed} 条识别采集样本归入本数据集`
+    const result = await claimSamples(scope, datasetId)
+    if (!workspace.isCurrent(scope) || state.selectedId !== datasetId) return
+    if (!result.version) {
+      state.notice = '没有可用于生成版本的已标注识别采集样本'
+      return
+    }
     await loadDatasets()
+    if (!workspace.isCurrent(scope) || state.selectedId !== datasetId) return
+    await selectDataset(datasetId, result.version.id)
+    state.notice = `已生成识别采集版本 ${result.version.version}：共 ${result.version.sampleCount} 条样本，本次新归入 ${result.claimed} 条`
   } catch (error) {
-    state.error = error?.message || '归入失败'
+    if (workspace.isCurrent(scope) && state.selectedId === datasetId) state.error = error?.message || '归入失败'
   } finally {
     state.busy = false
   }
@@ -870,7 +881,7 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
             <div class="row-actions dataset-actions">
               <span class="tag">{{ state.versions.length }} 个版本</span>
               <button :disabled="state.busy" title="修改数据集名称与描述" @click="openEdit">编辑</button>
-              <button v-if="user.isSuperAdmin" :disabled="state.busy" title="把识别页采集、尚无归属的样本归入本数据集" @click="claimRecognition">归入识别采集</button>
+              <button v-if="user.isSuperAdmin && selectedDataset.scope !== 'PUBLIC'" :disabled="state.busy" title="归入尚无归属的已标注识别样本，并自动生成只含识别采集样本的版本" @click="claimRecognition">归入识别采集</button>
               <button class="danger" :disabled="state.busy" @click="removeDataset">删除数据集</button>
             </div>
           </div>
@@ -1040,6 +1051,7 @@ onBeforeUnmount(() => { releaseImages(); stopJobPolling() })
           <article>
             <h4>版本与划分</h4>
             <div class="help-row"><p>版本是样本快照：生成后新导入的样本不会自动进来，要重新生成版本。</p></div>
+            <div class="help-row"><p>「归入识别采集」会生成一个只含本数据集已标注识别采集样本的新版本，包括本次新归入的样本。新版本使用随机划分。</p></div>
             <div class="help-row"><p>划分默认按书写者隔离（避免同一人跨集合）；不足 3 位书写者时改用随机划分。</p></div>
             <div class="help-row"><p>样本很少时（≤3 条）全部划到训练集，否则训练集会为空、任务必然失败。</p></div>
           </article>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useUserStore } from '@/stores/user.js'
 import { useWorkspaceStore } from '@/stores/workspace.js'
 import { listDatasets, listVersions, sampleImage, versionSamples, versionStats } from '@/api/datasets.js'
@@ -48,6 +48,8 @@ const state = reactive({
 const imageUrls = reactive({})
 const imageFailed = reactive({})
 const errors = ref([])
+const submitError = ref('')
+const submitErrorDialog = ref(null)
 const openGroups = reactive({ data: true, structure: true, hyper: true, runtime: true })
 const help = reactive({ open: false, item: null })
 const LAYERS = [
@@ -352,12 +354,20 @@ function applyTemplate(kind) {
   applyPreset(config.arch)
 }
 
+function showSubmitError(message) {
+  submitError.value = message
+  nextTick(() => {
+    const dialog = submitErrorDialog.value
+    if (dialog && !dialog.open) dialog.showModal()
+  })
+}
+
 async function submitTraining() {
   if (state.submitting) return
   state.error = ''
   state.notice = ''
-  if (!state.datasetId) { state.error = '请先在第①步选择一个数据集'; return }
-  if (blocking.value) { state.error = '参数校验未通过，请先修正'; return }
+  if (!state.datasetId) { showSubmitError('请先在第①步选择一个数据集'); return }
+  if (blocking.value) { showSubmitError('参数校验未通过，请先修正'); return }
   state.submitting = true
   try {
     const payload = {
@@ -390,7 +400,7 @@ async function submitTraining() {
     await loadTasks()
     step.value = 2
   } catch (error) {
-    state.error = error?.message || '提交训练任务失败'
+    showSubmitError(error?.message || '提交训练任务失败')
   } finally {
     state.submitting = false
   }
@@ -716,6 +726,15 @@ onBeforeUnmount(() => { events.close(); stopLive(); releaseImages() })
       <button v-else class="primary" @click="step = 1">回到第一步</button>
     </div>
   </div>
+    <dialog ref="submitErrorDialog" class="modal-card training-error-dialog"
+            aria-labelledby="training-error-title" aria-describedby="training-error-message">
+      <header class="modal-head"><h3 id="training-error-title">训练提交失败</h3></header>
+      <p id="training-error-message">{{ submitError }}</p>
+      <form method="dialog" class="modal-foot">
+        <button type="submit" class="primary" autofocus>确定</button>
+      </form>
+    </dialog>
+
     <div v-if="help.open" class="modal-mask" @click.self="closeHelp">
       <section class="modal-card help-card">
         <header class="modal-head">
@@ -823,3 +842,9 @@ onBeforeUnmount(() => { events.close(); stopLive(); releaseImages() })
       </section>
     </div>
 </template>
+
+<style scoped>
+.training-error-dialog { width: min(420px, 92vw); border: 0; color: var(--text); }
+.training-error-dialog::backdrop { background: rgba(17, 29, 45, .55); }
+.training-error-dialog p { margin: 16px 0; overflow-wrap: anywhere; }
+</style>

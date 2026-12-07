@@ -25,6 +25,16 @@ def test_early_stop_fields_are_accepted():
     assert _validate_training_params(params(earlyStop=True, patience=5)) is None
 
 
+@pytest.mark.parametrize("epochs", [1, 6, 100])
+def test_training_accepts_epochs_in_range(epochs):
+    assert _validate_training_params(params(epochs=epochs)) is None
+
+
+@pytest.mark.parametrize("epochs", [0, 101, 1.5, True])
+def test_training_rejects_invalid_epochs(epochs):
+    assert _validate_training_params(params(epochs=epochs)) == "epochs 必须在 1..100"
+
+
 def test_early_stop_validation_rejects_bad_values():
     assert "earlyStop" in _validate_training_params(params(earlyStop="yes"))
     assert "patience" in _validate_training_params(params(patience=0))

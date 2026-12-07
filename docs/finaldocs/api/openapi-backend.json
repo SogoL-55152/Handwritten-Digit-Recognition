@@ -1,0 +1,6318 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "手写数字识别系统 · Spring Boot 网关",
+    "version": "release-review-2026-12-06",
+    "description": "开发环境 Springdoc 快照与当前控制器对校。鉴权细则、内部接口隔离与部署边界见接口文档。"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "由实际部署的网关提供同源入口"
+    }
+  ],
+  "paths": {
+    "/internal/v2/training/{id}/state": {
+      "post": {
+        "tags": [
+          "internal-training-controller"
+        ],
+        "operationId": "state",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultTaskView"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/InternalTrainingController.java",
+        "security": [
+          {
+            "internalToken": []
+          }
+        ],
+        "x-hdr-scope": "internal"
+      }
+    },
+    "/internal/v2/training/{id}/progress": {
+      "post": {
+        "tags": [
+          "internal-training-controller"
+        ],
+        "operationId": "progress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/InternalTrainingController.java",
+        "security": [
+          {
+            "internalToken": []
+          }
+        ],
+        "x-hdr-scope": "internal"
+      }
+    },
+    "/internal/v2/training/{id}/prepare": {
+      "post": {
+        "tags": [
+          "internal-training-controller"
+        ],
+        "operationId": "prepare",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/InternalTrainingController.java",
+        "security": [
+          {
+            "internalToken": []
+          }
+        ],
+        "x-hdr-scope": "internal"
+      }
+    },
+    "/api/v2/workspaces": {
+      "get": {
+        "tags": [
+          "workspace-controller"
+        ],
+        "operationId": "list",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListWorkspace"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/workspace/WorkspaceController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "workspace-controller"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkspace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultWorkspace"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/workspace/WorkspaceController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions": {
+      "post": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "predict",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "enhance",
+            "in": "query",
+            "required": false,
+            "description": "需要照片增强时传 true，画板和不增强场景省略。",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "WEB",
+                      "MINIPROGRAM"
+                    ]
+                  }
+                },
+                "required": [
+                  "image",
+                  "source"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultRecognition"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/preview-image": {
+      "post": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "previewImage",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "image"
+                ],
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/multi": {
+      "post": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "multi",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "maxDigits",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 4
+            }
+          },
+          {
+            "name": "enhance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "WEB",
+                      "MINIPROGRAM"
+                    ],
+                    "default": "WEB"
+                  }
+                },
+                "required": [
+                  "image"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMultiResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/multi-preview": {
+      "post": {
+        "tags": [
+          "multi-digit-preview-controller"
+        ],
+        "operationId": "preview",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "maxDigits",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 4
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "image"
+                ],
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/MultiDigitPreviewController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/import-jobs/{jobId}/cancel": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "cancelImportJob",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultJobView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets": {
+      "get": {
+        "tags": [
+          "catalogue-controller"
+        ],
+        "operationId": "datasets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListDataset"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/assets/CatalogueController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "createDataset",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/versions": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "versions",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "build",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/inspect": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "inspect",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/import": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "importSamples",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "minItems": 1,
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "label",
+                  "files"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/import-wizard": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "wizardCommit",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-note": "历史或服务端兼容入口。是否用于生产以及开放范围，以详细设计和发布配置为准。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/import-wizard/zip": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "zipCommit",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-note": "历史或服务端兼容入口。是否用于生产以及开放范围，以详细设计和发布配置为准。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/import-wizard/upload-commit": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "wizardUploadCommit",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadCommit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-note": "历史或服务端兼容入口。是否用于生产以及开放范围，以详细设计和发布配置为准。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/import-jobs": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "createImportJob",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportJobCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultJobView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/claim-samples": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "claimSamples",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultRecognitionClaim"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN",
+        "description": "按当前工作区源码修正响应。只使用已同意采集且带标签的 WEB / MINIPROGRAM 样本，导入和既有版本不受此操作影响。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/import-wizard/zip-preview": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "zipPreview",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-note": "历史或服务端兼容入口。是否用于生产以及开放范围，以详细设计和发布配置为准。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/import-wizard/upload": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "wizardUpload",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5000
+                  },
+                  "path": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "description": "以重复的 file 表单字段上传。path 可为同顺序的相对路径，不提供时相应文件使用原文件名。"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/import-wizard/preview": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "wizardPreview",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-note": "历史或服务端兼容入口。是否用于生产以及开放范围，以详细设计和发布配置为准。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/collected/cleanup-orphans": {
+      "post": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "cleanupOrphans",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/collected-samples": {
+      "post": {
+        "tags": [
+          "collected-sample-controller"
+        ],
+        "operationId": "submit",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "label": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9
+                  },
+                  "labelText": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,4}$"
+                  },
+                  "consent": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "default": "WEB"
+                  },
+                  "predictedDigit": {
+                    "type": "integer"
+                  },
+                  "predictedText": {
+                    "type": "string",
+                    "pattern": "^[0-9]{0,4}$"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "modelVersion": {
+                    "type": "string"
+                  },
+                  "recognitionId": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "image",
+                  "consent"
+                ],
+                "description": "真实标签使用 label 或 labelText，二者不能同时有值。",
+                "oneOf": [
+                  {
+                    "required": [
+                      "label"
+                    ],
+                    "not": {
+                      "required": [
+                        "labelText"
+                      ]
+                    }
+                  },
+                  {
+                    "required": [
+                      "labelText"
+                    ],
+                    "not": {
+                      "required": [
+                        "label"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/collection/CollectedSampleController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/auth/register": {
+      "post": {
+        "tags": [
+          "v-2-auth-controller"
+        ],
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSession"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/auth/V2AuthController.java",
+        "security": []
+      }
+    },
+    "/api/v2/auth/password": {
+      "post": {
+        "tags": [
+          "v-2-auth-controller"
+        ],
+        "operationId": "password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/auth/V2AuthController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/auth/logout": {
+      "post": {
+        "tags": [
+          "v-2-auth-controller"
+        ],
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/auth/V2AuthController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/auth/login": {
+      "post": {
+        "tags": [
+          "v-2-auth-controller"
+        ],
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSession"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/auth/V2AuthController.java",
+        "security": []
+      }
+    },
+    "/api/v2/admin/training/tasks": {
+      "get": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListTaskView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      },
+      "post": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "create_1",
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "default": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultTaskView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/training/tasks/events/ticket": {
+      "post": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "ticket",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/models/{id}/disable": {
+      "post": {
+        "tags": [
+          "model-admin-controller"
+        ],
+        "operationId": "disable",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultModelView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelAdminController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/models/{id}/activate": {
+      "post": {
+        "tags": [
+          "model-admin-controller"
+        ],
+        "operationId": "activate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultModelView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelAdminController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/models/registry/reload": {
+      "post": {
+        "tags": [
+          "model-admin-controller"
+        ],
+        "operationId": "reload",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListRegisteredModel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelAdminController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/models/register": {
+      "post": {
+        "tags": [
+          "model-admin-controller"
+        ],
+        "operationId": "register_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultModelView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelAdminController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/models/compare": {
+      "post": {
+        "tags": [
+          "model-compare-controller"
+        ],
+        "operationId": "compare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultCompareView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelCompareController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}": {
+      "delete": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "deleteDataset",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "updateDataset",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}": {
+      "get": {
+        "tags": [
+          "workspace-controller"
+        ],
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultWorkspace"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/workspace/WorkspaceController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "workspace-controller"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/workspace/WorkspaceController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/usage": {
+      "get": {
+        "tags": [
+          "platform-controller"
+        ],
+        "operationId": "usage",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/platform/PlatformController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/statistics": {
+      "get": {
+        "tags": [
+          "statistics-controller"
+        ],
+        "operationId": "space",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSpaceStatistics"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/statistics/StatisticsController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/statistics/recent": {
+      "get": {
+        "tags": [
+          "statistics-controller"
+        ],
+        "operationId": "recentForSpace",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListRecentRecognition"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/statistics/StatisticsController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/{id}": {
+      "get": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultRecognition"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/{id}/image": {
+      "get": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "image",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/{id}/detail": {
+      "get": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/recognitions/request-id": {
+      "get": {
+        "tags": [
+          "recognition-controller"
+        ],
+        "operationId": "requestId",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringString"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/recognition/RecognitionController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/models": {
+      "get": {
+        "tags": [
+          "catalogue-controller"
+        ],
+        "operationId": "models",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListModel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/assets/CatalogueController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/models/{id}": {
+      "get": {
+        "tags": [
+          "catalogue-controller"
+        ],
+        "operationId": "model",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultModel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/assets/CatalogueController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/import-jobs": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "listImportJobs",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListJobView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/import-jobs/{jobId}": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "importJob",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultJobView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/import-batches": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "importBatches",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/default-model": {
+      "get": {
+        "tags": [
+          "catalogue-controller"
+        ],
+        "operationId": "defaultModel",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultModel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/assets/CatalogueController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{id}": {
+      "get": {
+        "tags": [
+          "catalogue-controller"
+        ],
+        "operationId": "dataset",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultDataset"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/assets/CatalogueController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/references": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "references",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/dataset-versions": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "allVersions",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/dataset-versions/{versionId}": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "version",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/dataset-versions/{versionId}/stats": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "stats",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/dataset-versions/{versionId}/samples": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "samples",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 24
+            }
+          },
+          {
+            "name": "split",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/dataset-versions/{versionId}/samples/{sampleId}/image": {
+      "get": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "image_1",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sampleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "description": "控制器当前声明 image/png；读到 JPEG 原图时可能返回 JPEG 字节。发布前应校验媒体类型与内容一致。"
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/collected-samples/summary": {
+      "get": {
+        "tags": [
+          "collected-sample-controller"
+        ],
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/collection/CollectedSampleController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/platform/statistics": {
+      "get": {
+        "tags": [
+          "statistics-controller"
+        ],
+        "operationId": "platform",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPlatformStatistics"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/statistics/StatisticsController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/platform/statistics/recent": {
+      "get": {
+        "tags": [
+          "statistics-controller"
+        ],
+        "operationId": "recentPlatform",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListRecentRecognition"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/statistics/StatisticsController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/platform/quotas": {
+      "get": {
+        "tags": [
+          "platform-controller"
+        ],
+        "operationId": "quotas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/platform/PlatformController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/platform/health-summary": {
+      "get": {
+        "tags": [
+          "platform-controller"
+        ],
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/platform/PlatformController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/auth/me": {
+      "get": {
+        "tags": [
+          "v-2-auth-controller"
+        ],
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMe"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/auth/V2AuthController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/admin/training/tasks/{id}": {
+      "get": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "detail_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultTaskView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/training/tasks/{id}/logs": {
+      "get": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "logs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/training/tasks/events": {
+      "get": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "events",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "trainingEventTicket": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN",
+        "description": "使用超管签发的 120 秒一次性票据，连接后可收到 ready 和任务更新 task 事件。"
+      }
+    },
+    "/api/v2/admin/training/tasks/datasets": {
+      "get": {
+        "tags": [
+          "training-controller"
+        ],
+        "operationId": "datasets_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/training/TrainingController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/v2/admin/models": {
+      "get": {
+        "tags": [
+          "model-admin-controller"
+        ],
+        "operationId": "list_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListModelView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelAdminController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "health-controller"
+        ],
+        "operationId": "health_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringString"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/controller/HealthController.java",
+        "security": []
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/import-batches/{batchId}": {
+      "delete": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "rollbackBatch",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/workspaces/{workspaceId}/datasets/{datasetId}/versions/{versionId}": {
+      "delete": {
+        "tags": [
+          "dataset-controller"
+        ],
+        "operationId": "deleteVersion",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/dataset/DatasetController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v2/admin/models/{id}": {
+      "delete": {
+        "tags": [
+          "model-admin-controller"
+        ],
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "网关的业务或参数错误。代理可能返回代理自己的错误格式。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/V2Error"
+                }
+              }
+            }
+          }
+        },
+        "x-hdr-controller": "backend/src/main/java/com/hdr/v2/model/ModelAdminController.java",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-hdr-role": "SUPER_ADMIN"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "JsonNode": {
+        "type": "object"
+      },
+      "ResultTaskView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskView"
+          }
+        }
+      },
+      "TaskView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "celeryTaskId": {
+            "type": "string"
+          },
+          "epochs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "samples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "batchSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "learningRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "photoRatio": {
+            "type": "number",
+            "format": "double"
+          },
+          "useEmnist": {
+            "type": "boolean"
+          },
+          "initFrom": {
+            "type": "string"
+          },
+          "targetModelId": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "artifact": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "errorCategory": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "queuedAt": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          },
+          "datasetVersionId": {
+            "type": "string"
+          },
+          "prepareProgress": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/JsonNode"
+          }
+        }
+      },
+      "ResultVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "ResultMapStringObject": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "CreateWorkspace": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "ResultWorkspace": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Workspace"
+          }
+        }
+      },
+      "Workspace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "defaultModelId": {
+            "type": "string"
+          }
+        }
+      },
+      "Recognition": {
+        "type": "object",
+        "properties": {
+          "recognitionId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "digit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultRecognition": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Recognition"
+          }
+        }
+      },
+      "MultiDigit": {
+        "type": "object",
+        "properties": {
+          "digit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "margin": {
+            "type": "number",
+            "format": "double"
+          },
+          "left": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "right": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MultiResult": {
+        "type": "object",
+        "properties": {
+          "recognitionId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "digits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MultiDigit"
+            }
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultMultiResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MultiResult"
+          }
+        }
+      },
+      "JobView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "datasetId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "progressTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "progressDone": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "importBatchId": {
+            "type": "string"
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultJobView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/JobView"
+          }
+        }
+      },
+      "CreateCommand": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildCommand": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "splitRule": {
+            "type": "string"
+          },
+          "valPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "testPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "preserveSplitFrom": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "versionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultVersion": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "datasetId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "splitRule": {
+            "type": "string"
+          },
+          "sampleCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "writerCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "testPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "splitSourceId": {
+            "type": "string"
+          }
+        }
+      },
+      "InspectCommand": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "properties": {
+          "imported": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicates": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultResult": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Result"
+          }
+        }
+      },
+      "WizardCommand": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "fileColumn": {
+            "type": "string"
+          },
+          "labelColumn": {
+            "type": "string"
+          }
+        }
+      },
+      "WizardToken": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "UploadCommit": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportJobCommand": {
+        "type": "object",
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "fileColumn": {
+            "type": "string"
+          },
+          "labelColumn": {
+            "type": "string"
+          }
+        }
+      },
+      "CsvInfo": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileColumn": {
+            "type": "string"
+          },
+          "labelColumn": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "unmatched": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CutDigit": {
+        "type": "object",
+        "properties": {
+          "digit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "from": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CutSample": {
+        "type": "object",
+        "properties": {
+          "sample": {
+            "type": "string"
+          },
+          "thumbnail": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "digits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CutDigit"
+            }
+          }
+        }
+      },
+      "Preview": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedDetail": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "selfCheck": {
+            "$ref": "#/components/schemas/SelfCheck"
+          },
+          "csv": {
+            "$ref": "#/components/schemas/CsvInfo"
+          },
+          "cutSamples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CutSample"
+            }
+          }
+        }
+      },
+      "ResultPreview": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Preview"
+          }
+        }
+      },
+      "SelfCheck": {
+        "type": "object",
+        "properties": {
+          "checked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgConfidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": "string"
+          },
+          "multiChecked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "multiCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "required": [
+          "password",
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "pattern": "[^\\x{0009}-\\x{000D}\\x{0020}\\x{0085}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 32,
+            "minLength": 6,
+            "pattern": "[^\\x{0009}-\\x{000D}\\x{0020}\\x{0085}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+",
+            "type": "string"
+          },
+          "nickname": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "pilotCode": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "ResultSession": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Session"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "defaultWorkspaceId": {
+            "type": "string"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "platformRole": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordRequest": {
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "maxLength": 32,
+            "minLength": 6,
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 32,
+            "minLength": 6,
+            "pattern": "[^\\x{0009}-\\x{000D}\\x{0020}\\x{0085}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]+",
+            "type": "string"
+          }
+        }
+      },
+      "LoginRequest": {
+        "required": [
+          "password",
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 32,
+            "minLength": 3,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 32,
+            "minLength": 6,
+            "type": "string"
+          }
+        }
+      },
+      "CreateRequest": {
+        "type": "object",
+        "properties": {
+          "epochs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "samples": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1000,
+            "maximum": 60000
+          },
+          "batchSize": {
+            "type": "integer",
+            "format": "int32",
+            "enum": [
+              32,
+              64,
+              128
+            ]
+          },
+          "learningRate": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 0.1
+          },
+          "seed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "photoRatio": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "useEmnist": {
+            "type": "boolean"
+          },
+          "initFrom": {
+            "type": "string",
+            "nullable": true
+          },
+          "datasetVersionId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "earlyStop": {
+            "type": "boolean"
+          },
+          "patience": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "trainFrom": {
+            "type": "string",
+            "enum": [
+              "all",
+              "fc1",
+              "fc2",
+              "custom"
+            ]
+          },
+          "trainableLayers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "augRotate": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "augScale": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "augBrightness": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "augBlur": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "augMosaic": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "domainSimulation": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "epochs",
+          "samples",
+          "batchSize",
+          "learningRate",
+          "seed",
+          "photoRatio",
+          "useEmnist"
+        ]
+      },
+      "ModelView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "accuracy": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyDataset": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "artifact": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "taskId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "initFrom": {
+            "type": "string"
+          },
+          "trainedAt": {
+            "type": "string"
+          },
+          "inRegistry": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "registryReason": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultModelView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelView"
+          }
+        }
+      },
+      "RegisteredModel": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "artifact": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultListRegisteredModel": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisteredModel"
+            }
+          }
+        }
+      },
+      "RegisterCommand": {
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "initFrom": {
+            "type": "string"
+          },
+          "accuracy": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyDataset": {
+            "type": "string"
+          }
+        }
+      },
+      "Command": {
+        "type": "object",
+        "properties": {
+          "versionA": {
+            "type": "string"
+          },
+          "versionB": {
+            "type": "string"
+          },
+          "datasetVersionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CompareSummary": {
+        "type": "object",
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "labelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agreement": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agreementRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyA": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyB": {
+            "type": "number",
+            "format": "double"
+          },
+          "bothRight": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onlyA": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onlyB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bothWrong": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meanConfidenceA": {
+            "type": "number",
+            "format": "double"
+          },
+          "meanConfidenceB": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CompareView": {
+        "type": "object",
+        "properties": {
+          "modelA": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "modelB": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CompareSummary"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            }
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "datasetVersionId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultCompareView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CompareView"
+          }
+        }
+      },
+      "Row": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sampleId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "digitA": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidenceA": {
+            "type": "number",
+            "format": "double"
+          },
+          "digitB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "confidenceB": {
+            "type": "number",
+            "format": "double"
+          },
+          "agree": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Side": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "accuracy": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyDataset": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "trainedAt": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inRegistry": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "trainingMetrics": {
+            "$ref": "#/components/schemas/JsonNode"
+          }
+        }
+      },
+      "UpdateCommand": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultListWorkspace": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Workspace"
+            }
+          }
+        }
+      },
+      "DayPoint": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ModelUsage": {
+        "type": "object",
+        "properties": {
+          "modelVersion": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultSpaceStatistics": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SpaceStatistics"
+          }
+        }
+      },
+      "SpaceStatistics": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "averageProcessingMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "RecentRecognition": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "digit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resultText": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "failureCode": {
+            "type": "string"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultListRecentRecognition": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentRecognition"
+            }
+          }
+        }
+      },
+      "Detail": {
+        "type": "object",
+        "properties": {
+          "recognitionId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "digit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "resultText": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "processingMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "failureCode": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "hasImage": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResultDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Detail"
+          }
+        }
+      },
+      "ResultMapStringString": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Model": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "accuracy": {
+            "type": "number",
+            "format": "double"
+          },
+          "accuracyDataset": {
+            "type": "string"
+          },
+          "preprocessVersion": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "artifact": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultListModel": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            }
+          }
+        }
+      },
+      "ResultModel": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Model"
+          }
+        }
+      },
+      "ResultListJobView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobView"
+            }
+          }
+        }
+      },
+      "ResultListMapStringObject": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "Dataset": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "workspaceId": {
+            "type": "string"
+          },
+          "trainSamples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "testSamples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultListDataset": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Dataset"
+            }
+          }
+        }
+      },
+      "ResultDataset": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Dataset"
+          }
+        }
+      },
+      "ResultListVersion": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            }
+          }
+        }
+      },
+      "PlatformStatistics": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "workspaces": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "averageProcessingMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelUsage"
+            }
+          },
+          "trainingTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trainingSucceeded": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trainingFailed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultPlatformStatistics": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlatformStatistics"
+          }
+        }
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "defaultWorkspaceId": {
+            "type": "string"
+          }
+        }
+      },
+      "ResultMe": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Me"
+          }
+        }
+      },
+      "ResultListTaskView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskView"
+            }
+          }
+        }
+      },
+      "SseEmitter": {
+        "type": "object",
+        "properties": {
+          "timeout": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListModelView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelView"
+            }
+          }
+        }
+      },
+      "V2Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "对应网关 HTTP 状态码"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "retryAfterSeconds": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      },
+      "RecognitionClaim": {
+        "type": "object",
+        "properties": {
+          "claimed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "本次从未归属状态归入目标数据集的已标注识别样本数。"
+          },
+          "version": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ],
+            "description": "生成的识别采集版本。没有符合条件的图片时为空。"
+          }
+        }
+      },
+      "ResultRecognitionClaim": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RecognitionClaim"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "internalToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-HDR-Internal-Token"
+      },
+      "trainingEventTicket": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "ticket",
+        "description": "一次性 SSE 票据"
+      }
+    }
+  }
+}
