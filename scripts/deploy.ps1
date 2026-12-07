@@ -15,7 +15,7 @@
       -CheckOnly        只做环境检测，不写文件、不启动
       -NoOpen           启动成功后不自动打开浏览器
       -EnvFile <path>   指定环境文件（默认 scripts/.env）
-      -Database <name>  数据库名（默认 hdr_w2_it_live）
+      -Database <name>  数据库名（默认 hdr_w2）
       -MysqlRootPassword <pwd>  MySQL root 密码（新建库/账号时需要）
       -Port <n>         前端端口（默认 5173）
 
@@ -36,7 +36,7 @@ param(
     [switch]$InstallMissing,
     [switch]$ClearRenderCache,
     [string]$EnvFile,
-    [string]$Database = 'hdr_w2_it_live',
+    [string]$Database = 'hdr_w2',
     [string]$MysqlRootPassword,
     [int]$Port = 0
 )

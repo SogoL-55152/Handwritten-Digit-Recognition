@@ -272,7 +272,7 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
 1. 检测 JDK / Node / Python / Maven / MySQL / Redis 与端口占用
 2. 生成 `scripts/.env`（随机数据库密码、JWT、内部 token、管理员密码）
 3. 启动 MySQL / Redis；数据目录为空时先初始化
-4. 创建数据库（默认 `hdr_w2_it_live`）与用户 `hdr` 并授权
+4. 创建数据库（默认 `hdr_w2`）与用户 `hdr` 并授权
 5. 创建 `.venv` 并安装依赖（含 torch，约 200 MB）
 6. 检查权重（缺则下载）；缺 jar 则 `mvn package`，缺 node_modules 则 `npm ci`
 7. 调用 `scripts/start-all.ps1` 启动 6 个服务并做健康检查
@@ -332,7 +332,7 @@ powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -SkipDeps -NoOpen
 | root 密码未知 | 用 `-MysqlRootPassword` 传入，或写入 `scripts/.env` 的 `MYSQL_ADMIN_PASSWORD` |
 | 空密码 root | 脚本设置随机密码并写回 `scripts/.env` |
 
-复用 `hdr_w2_it_live` 会保留原有模型、数据集与训练任务；全新机器自动建空库，Flyway 启动时迁移到最新版本（自带一个基线模型）。
+复用 `hdr_w2` 会保留原有模型、数据集与训练任务；全新机器自动建空库，Flyway 启动时迁移到最新版本（自带一个基线模型）。
 
 ### 训练渲染缓存
 
