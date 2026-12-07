@@ -64,6 +64,7 @@ public class ImportWizardService {
     private final JdbcTemplate jdbc;
     private final WorkspaceService spaces;
     private final CollectedSampleService samples;
+    private final ImageValidator images;
     private final ModelClient models;
     private final CatalogueService catalogue;
     private final Path root;
@@ -72,7 +73,7 @@ public class ImportWizardService {
     private final String python;
     private final String bboxScript;
 
-    public ImportWizardService(JdbcTemplate jdbc, WorkspaceService spaces, CollectedSampleService samples,
+    public ImportWizardService(JdbcTemplate jdbc, WorkspaceService spaces, CollectedSampleService samples, ImageValidator images,
                                ModelClient models, CatalogueService catalogue,
                                com.fasterxml.jackson.databind.ObjectMapper mapper,
                                @Value("${hdr.import.root:.}") String root,
@@ -81,6 +82,7 @@ public class ImportWizardService {
         this.jdbc = jdbc;
         this.spaces = spaces;
         this.samples = samples;
+        this.images = images;
         this.models = models;
         this.catalogue = catalogue;
         List<Path> roots = new ArrayList<>();
@@ -336,12 +338,10 @@ public class ImportWizardService {
             int label = Integer.parseInt(row.getKey());
             for (Path file : imagesForLabel(dir, preview.format(), label, csvLabels)) {
                 if (sink.canceled()) { canceled = true; break; }
-                try {
-                    byte[] bytes = Files.readAllBytes(file);
-                    String digest = sha256(bytes);
-                    String type = file.getFileName().toString().toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+                try (var input = Files.newInputStream(file)) {
+                    ImageValidator.Image image = images.validateImport(input);
                     CollectedSampleService.Saved saved = samples.save(workspaceId, userId, label, null, true,
-                            new ImageValidator.Image(bytes, digest, type), null, null, null, null, null, "IMPORT", datasetId);
+                            image, null, null, null, null, null, "IMPORT", datasetId);
                     if (saved.duplicate()) duplicates += 1;
                     else {
                         imported += 1;

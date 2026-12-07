@@ -10,8 +10,10 @@ import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -55,6 +57,20 @@ class ImageValidatorTest {
     void acceptsJpegAndTransparentInk() throws Exception {
         assertEquals("image/jpeg", validate(image("jpeg", 80, 120, true, false)).contentType());
         assertEquals("image/png", validate(image("png", 120, 80, true, true)).contentType());
+    }
+
+    @Test
+    void importAcceptsDecodableBlankImagesAndRejectsCorruptBytes() throws Exception {
+        byte[] png = image("png", 28, 28, false, false);
+        byte[] jpeg = image("jpeg", 80, 120, true, false);
+        assertEquals("image/png", validator.validateImport(new ByteArrayInputStream(png)).contentType());
+        assertEquals("image/jpeg", validator.validateImport(new ByteArrayInputStream(jpeg)).contentType());
+        assertEquals("image/png", ImageValidator.storedContentType(png));
+        assertEquals("image/jpeg", ImageValidator.storedContentType(jpeg));
+        for (byte[] bytes : new byte[][]{"broken image".getBytes(), Arrays.copyOf(png, 35), Arrays.copyOf(jpeg, jpeg.length - 16)}) {
+            var error = assertThrows(V2Exception.class, () -> validator.validateImport(new ByteArrayInputStream(bytes)));
+            assertEquals("INVALID_IMAGE", error.getCategory());
+        }
     }
 
     @Test

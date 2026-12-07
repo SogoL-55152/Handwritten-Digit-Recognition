@@ -1,5 +1,10 @@
 package com.hdr.v2.dataset;
 
+import com.hdr.v2.recognition.ImageValidator;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 import com.hdr.common.Result;
 import com.hdr.v2.V2Exception;
 import com.hdr.v2.auth.V2Principal;
@@ -313,14 +318,20 @@ public class DatasetController {
     }
 
     @GetMapping("/dataset-versions/{versionId}/samples/{sampleId}/image")
+    @ApiResponse(responseCode = "200", description = "样本原图或可用副本", content = {
+            @Content(mediaType = "image/png", schema = @Schema(type = "string", format = "binary")),
+            @Content(mediaType = "image/jpeg", schema = @Schema(type = "string", format = "binary")),
+            @Content(mediaType = "application/octet-stream", schema = @Schema(type = "string", format = "binary"))
+    })
     public org.springframework.http.ResponseEntity<byte[]> image(@PathVariable long workspaceId,
                                                                  @PathVariable long versionId,
                                                                  @PathVariable long sampleId,
                                                                  HttpServletRequest request) {
         authorize(workspaceId, request);
+        byte[] bytes = datasets.image(workspaceId, versionId, sampleId);
         return org.springframework.http.ResponseEntity.ok()
                 .header("Cache-Control", "private, max-age=300")
-                .contentType(MediaType.IMAGE_PNG)
-                .body(datasets.image(workspaceId, versionId, sampleId));
+                .contentType(MediaType.parseMediaType(ImageValidator.storedContentType(bytes)))
+                .body(bytes);
     }
 }

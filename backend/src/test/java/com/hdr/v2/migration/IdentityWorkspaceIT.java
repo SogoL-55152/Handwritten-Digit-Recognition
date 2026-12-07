@@ -106,9 +106,26 @@ class IdentityWorkspaceIT {
         JdbcTemplate freshJdbc = new JdbcTemplate(freshSchema);
         assertEquals(1L, freshJdbc.queryForObject("SELECT COUNT(*) FROM t_v2_model WHERE scope='PUBLIC'", Long.class));
         assertEquals("w2-canvas-photo-3epoch", freshJdbc.queryForObject("SELECT version FROM t_v2_model WHERE id=1", String.class));
+        assertEquals("adaptive-mnist-v3", freshJdbc.queryForObject("SELECT preprocess_version FROM t_v2_model WHERE id=1", String.class));
         assertEquals(0.977, freshJdbc.queryForObject("SELECT accuracy FROM t_v2_model WHERE id=1", Double.class));
         migrate(freshSchema);
         assertEquals(1L, freshJdbc.queryForObject("SELECT COUNT(*) FROM t_v2_dataset", Long.class));
+    }
+
+    @Test
+    void baselinePreprocessingUpgradeLeavesOtherModelsUntouched() {
+        DataSource beforeUpgrade = newSchema();
+        Flyway.configure().dataSource(beforeUpgrade).locations("classpath:db/migration")
+                .target("24").cleanDisabled(true).load().migrate();
+        JdbcTemplate upgradeJdbc = new JdbcTemplate(beforeUpgrade);
+        assertEquals("adaptive-mnist-v2", upgradeJdbc.queryForObject("SELECT preprocess_version FROM t_v2_model WHERE id=1", String.class));
+        upgradeJdbc.update("""
+                INSERT INTO t_v2_model(name,version,scope,external_id,preprocess_version,status)
+                VALUES('Other','fixture-other','PUBLIC','mnist-cnn-w1','adaptive-mnist-v2','INACTIVE')
+                """);
+        migrate(beforeUpgrade);
+        assertEquals("adaptive-mnist-v3", upgradeJdbc.queryForObject("SELECT preprocess_version FROM t_v2_model WHERE id=1", String.class));
+        assertEquals("adaptive-mnist-v2", upgradeJdbc.queryForObject("SELECT preprocess_version FROM t_v2_model WHERE version='fixture-other'", String.class));
     }
 
     @Test
