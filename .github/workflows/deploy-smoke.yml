@@ -15,9 +15,12 @@ on:
     paths:
       - ".github/workflows/deploy-smoke.yml"
       - "frontend/nginx.conf"
+      - "frontend/**"
+      - "backend/**"
+      - "model-service/**"
+      - "scripts/**"
       - "docker-compose.yml"
       - "docker-compose.pilot.yml"
-      - "scripts/ci/deploy_smoke.py"
 
 permissions:
   contents: read
