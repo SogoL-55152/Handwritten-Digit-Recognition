@@ -15,7 +15,7 @@
 | 大上传 | `client_max_body_size 520m`，`proxy_request_buffering off` |
 | SSE | `location = /api/v2/admin/training/tasks/events`，`proxy_buffering off`、`proxy_read_timeout 3600s` |
 | 证书 | 自签 `D:\HDR-tools\nginx\certs\hdr.crt|key`，SAN：localhost / 127.0.0.1 / 10.63.32.195 |
-| 防火墙 | `HDR-Proxy-80`、`HDR-Proxy-443`（Public 放行） |
+| 防火墙 | `HDR-Proxy-80`、`HDR-Proxy-443`，当前仅 `10.63.0.0/16`；公网接入时再放开 |
 
 本地验证：
 

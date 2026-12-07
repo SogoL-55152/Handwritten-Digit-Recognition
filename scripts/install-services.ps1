@@ -3,7 +3,7 @@
 .SYNOPSIS
     将 HDR Windows 原生栈注册为 NSSM 服务（需要管理员）。
 .DESCRIPTION
-    服务：HDRMySQL、HDRRedis、HDRModel、HDRBackend、HDRWorker、HDRFrontend、HDRNginx。
+    服务：HDRMySQL、HDRRedis、HDRModel、HDRBackend、HDRWorker、HDRNginx；HDRFrontend 仅在 -WithFrontend 时安装（开发用）。
     会自动停止当前用户进程、禁用登录自启快捷方式，安装后按依赖顺序启动并做端口检查。
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\install-services.ps1
@@ -11,6 +11,7 @@
 #>
 param(
     [switch]$Uninstall,
+    [switch]$WithFrontend,
     [string]$NssmPath = 'D:\HDR-tools\nssm\nssm-2.24\win64\nssm.exe'
 )
 
@@ -242,9 +243,11 @@ Install-Service -Name 'HDRBackend' -Exe $javaExe -Arguments (
 Install-Service -Name 'HDRWorker' -Exe $python -Arguments (
     "-m celery -A celery_app:celery_app worker --pool=solo -Q training --loglevel=INFO --hostname hdr-worker-1@%h"
 ) -WorkDir (Join-Path $root 'model-service') -Description 'HDR training worker' -EnvPairs $workerEnv -Deps 'HDRRedis HDRBackend'
-Install-Service -Name 'HDRFrontend' -Exe $node -Arguments (
-    "`"$viteEntry`" --host 0.0.0.0 --port $webPort --strictPort"
-) -WorkDir (Join-Path $root 'frontend') -Description 'HDR admin frontend (Vite)' -EnvPairs $frontendEnv -Deps 'HDRBackend'
+if ($WithFrontend) {
+    Install-Service -Name 'HDRFrontend' -Exe $node -Arguments (
+        "`"$viteEntry`" --host 0.0.0.0 --port $webPort --strictPort"
+    ) -WorkDir (Join-Path $root 'frontend') -Description 'HDR admin frontend (Vite, dev only)' -EnvPairs $frontendEnv -Deps 'HDRBackend'
+}
 
 Install-Service -Name 'HDRNginx' -Exe $nginxExe -Arguments (
     "-p `"$nginxPrefix`" -c conf/nginx.conf"
@@ -262,7 +265,10 @@ foreach ($port in @(80, 443)) {
 
 # 4. 按依赖启动
 Write-Host '== 启动服务 ==' -ForegroundColor Cyan
-foreach ($name in @('HDRMySQL', 'HDRRedis', 'HDRModel', 'HDRBackend', 'HDRWorker', 'HDRFrontend', 'HDRNginx')) {
+$startOrder = @('HDRMySQL', 'HDRRedis', 'HDRModel', 'HDRBackend', 'HDRWorker')
+if ($WithFrontend) { $startOrder += 'HDRFrontend' }
+$startOrder += 'HDRNginx'
+foreach ($name in $startOrder) {
     & $NssmPath start $name | Out-Null
     $svc = Get-Service -Name $name
     for ($i = 0; $i -lt 60; $i++) {
@@ -281,10 +287,10 @@ $checks = @(
     @{ Name = 'Redis'; Port = $redisPort },
     @{ Name = 'Model'; Port = $modelPort },
     @{ Name = 'Backend'; Port = $serverPort },
-    @{ Name = 'Frontend'; Port = $webPort },
     @{ Name = 'ProxyHTTP'; Port = 80 },
     @{ Name = 'ProxyHTTPS'; Port = 443 }
 )
+if ($WithFrontend) { $checks += @{ Name = 'Frontend'; Port = $webPort } }
 $failed = @()
 foreach ($c in $checks) {
     if (Wait-Port -port $c.Port -seconds 120) {

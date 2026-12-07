@@ -19,8 +19,10 @@
 | `HDRModel` | `.venv\Scripts\python.exe` | 5001 | — |
 | `HDRBackend` | JDK17 `java.exe` | 8080 | MySQL、Redis、Model |
 | `HDRWorker` | `.venv\Scripts\python.exe -m celery` | — | Redis、Backend |
-| `HDRFrontend` | `node.exe` + Vite | 5173 | Backend |
+| `HDRFrontend` | `node.exe` + Vite（开发可选） | 5173 | Backend |
 | `HDRNginx` | `nginx.exe`（宿主反代） | 80 / 443 | Backend |
+
+> 2026-12-03 P0 后：`HDRFrontend` 已 Stopped/Disabled；8080 仅监听 127.0.0.1；80/443 防火墙限 `10.63.0.0/16`。重新安装时默认不装 Vite，需要开发时加 `-WithFrontend`。
 
 全部 `StartType=Automatic`，由 NSSM 托管；程序退出后 5 秒重启。
 
@@ -56,7 +58,7 @@ HDRMySQL    Running  Automatic
 HDRRedis    Running  Automatic
 HDRWorker   Running  Automatic
 
-13316 / 16379 / 5001 / 8080 / 5173 / 80 / 443 均在监听
+13316 / 16379 / 5001 / 8080 / 80 / 443 在监听（5173 已关闭）
 worker heartbeat = 1
 /admin 登录与识别正常，modelVersion=w4-task-8-a1
 ```
