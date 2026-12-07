@@ -101,11 +101,14 @@ class IdentityWorkspaceIT {
 
     @Test
     void newDatabaseAndRepeatedMigrationKeepOneTrustedPublicBaseline() {
-        assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM t_v2_model WHERE scope='PUBLIC'", Long.class));
-        assertEquals("w2-canvas-photo-3epoch", jdbc.queryForObject("SELECT version FROM t_v2_model WHERE id=1", String.class));
-        assertEquals(0.977, jdbc.queryForObject("SELECT accuracy FROM t_v2_model WHERE id=1", Double.class));
-        migrate(context.getBean(DataSource.class));
-        assertEquals(1L, jdbc.queryForObject("SELECT COUNT(*) FROM t_v2_dataset", Long.class));
+        DataSource freshSchema = newSchema();
+        migrate(freshSchema);
+        JdbcTemplate freshJdbc = new JdbcTemplate(freshSchema);
+        assertEquals(1L, freshJdbc.queryForObject("SELECT COUNT(*) FROM t_v2_model WHERE scope='PUBLIC'", Long.class));
+        assertEquals("w2-canvas-photo-3epoch", freshJdbc.queryForObject("SELECT version FROM t_v2_model WHERE id=1", String.class));
+        assertEquals(0.977, freshJdbc.queryForObject("SELECT accuracy FROM t_v2_model WHERE id=1", Double.class));
+        migrate(freshSchema);
+        assertEquals(1L, freshJdbc.queryForObject("SELECT COUNT(*) FROM t_v2_dataset", Long.class));
     }
 
     @Test

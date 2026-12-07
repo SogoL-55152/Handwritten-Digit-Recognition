@@ -13,7 +13,7 @@ from train_canvas_aug import (CanvasAugConfig, canvas_style, photo_style, read_i
 
 
 def test_config_rejects_out_of_range_values():
-    for kwargs in ({'epochs': 0}, {'epochs': 21}, {'samples': 10}, {'samples': 200001},
+    for kwargs in ({'epochs': 0}, {'epochs': 101}, {'samples': 10}, {'samples': 200001},
                    {'batch': 50}, {'learning_rate': 0.0}, {'learning_rate': 0.5},
                    {'seed': -1}, {'seed': 2**32}, {'photo_ratio': -0.1}, {'photo_ratio': 1.1}):
         with pytest.raises(ValueError):
