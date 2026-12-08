@@ -1,0 +1,103 @@
+# HDR public HTTPS entry, rendered by scripts/render-public-nginx.mjs.
+# Target: Linux + Nginx >= 1.25.1, included from the `http` context
+# (for example /etc/nginx/conf.d/hdr-public.conf).
+#
+# Topology assumed here (see docs/公网接入-部署与验收.md):
+#   Internet -> this Nginx :443 -> 127.0.0.1:8088 (Compose frontend container)
+# The frontend container serves the built frontend/dist and proxies /api to
+# the backend. MySQL/Redis/model/backend ports are never published.
+#
+# Requirements covered: fullchain certificate, TLS 1.2/1.3, 520 MB streaming
+# uploads, exact SSE location without buffering, HTTP->HTTPS redirect and an
+# ACME webroot location that stays reachable over plain HTTP.
+
+log_format hdr_public_privacy '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+                              '$status $body_bytes_sent $request_time';
+
+server {
+    listen 80;
+    server_name __HDR_DOMAIN__;
+
+    # Keep ACME HTTP-01 / certificate renewal working even though everything
+    # else is redirected. Certbot webroot: /var/www/acme.
+    location ^~ /.well-known/acme-challenge/ {
+        root __HDR_ACME_ROOT__;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        # Literal host instead of $host avoids an open redirect via Host.
+        return 301 https://__HDR_DOMAIN__$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name __HDR_DOMAIN__;
+
+    ssl_certificate     __HDR_CERT_FULLCHAIN__;
+    ssl_certificate_key __HDR_CERT_KEY__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:HDRPUBLIC:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    server_tokens off;
+
+    # 520 MB matches the backend multipart limit; streaming avoids a second
+    # full copy of dataset uploads on the proxy disk.
+    client_max_body_size 520m;
+    client_body_timeout 300s;
+    proxy_http_version 1.1;
+    proxy_request_buffering off;
+
+    proxy_set_header Host $host;
+    # The backend uses getRemoteAddr and deliberately ignores forwarding
+    # headers (see application-pilot.yml). Clear them so a client cannot
+    # spoof its address through this edge.
+    proxy_set_header X-Real-IP "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Forwarded-Proto https;
+
+    access_log /var/log/nginx/hdr-public-access.log hdr_public_privacy;
+    error_log  /var/log/nginx/hdr-public-error.log warn;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Training progress SSE. This exact location must beat /api/ and the
+    # buffering must be off at the edge too, otherwise the first `ready`
+    # frame is delayed and the UI silently falls back to polling.
+    location = /api/v2/admin/training/tasks/events {
+        proxy_pass http://__HDR_UPSTREAM__;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    # Dataset zip/folder upload and import can exceed the 6 MiB default used
+    # by the frontend container; keep the request streaming end to end.
+    location ~ ^/api/v2/workspaces/[0-9]+/datasets/(import-wizard/(zip-preview|upload)|[0-9]+/import)$ {
+        proxy_pass http://__HDR_UPSTREAM__;
+        client_max_body_size 520m;
+        client_body_timeout 300s;
+        proxy_request_buffering off;
+        proxy_read_timeout 900s;
+    }
+
+    location /api/ {
+        proxy_pass http://__HDR_UPSTREAM__;
+        proxy_read_timeout 60s;
+    }
+
+    location / {
+        proxy_pass http://__HDR_UPSTREAM__;
+        proxy_read_timeout 60s;
+    }
+}

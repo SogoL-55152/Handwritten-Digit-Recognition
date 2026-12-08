@@ -40,6 +40,22 @@ powershell -ExecutionPolicy Bypass -File scripts\install-services.ps1
 powershell -ExecutionPolicy Bypass -File scripts\install-services.ps1 -Uninstall
 ```
 
+## 日常启停
+
+```powershell
+# 启动：MySQL → Redis → Model → Backend → Worker → Nginx，并等待端口与健康检查
+powershell -ExecutionPolicy Bypass -File scripts\start-hdr-services.ps1
+
+# 只检查服务是否安装/运行，不启动
+powershell -ExecutionPolicy Bypass -File scripts\start-hdr-services.ps1 -CheckOnly
+
+# 只做识别、不启动训练 worker
+powershell -ExecutionPolicy Bypass -File scripts\start-hdr-services.ps1 -SkipWorker
+
+# 反向停止：Nginx → Worker → Backend → Model → Redis → MySQL
+powershell -ExecutionPolicy Bypass -File scripts\stop-hdr-services.ps1
+```
+
 脚本会：
 
 1. 停止现有用户进程（mysqld/redis/模型/后端/worker/Vite）；

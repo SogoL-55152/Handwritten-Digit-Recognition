@@ -96,3 +96,5 @@ jobs:
         run: npm test
       - name: Test pilot source packaging with synthetic fixtures
         run: node --test ../scripts/tests/pilot-release.test.mjs
+      - name: Test public deployment tooling
+        run: node --test ../scripts/tests/public-deploy.test.mjs

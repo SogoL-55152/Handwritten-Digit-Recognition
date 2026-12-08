@@ -21,6 +21,7 @@ on:
       - "scripts/**"
       - "docker-compose.yml"
       - "docker-compose.pilot.yml"
+      - "docker-compose.public.yml"
 
 permissions:
   contents: read
@@ -48,6 +49,18 @@ jobs:
             grep -q "proxy_request_buffering off" /etc/nginx/conf.d/default.conf
             grep -q "proxy_buffering off" /etc/nginx/conf.d/default.conf
           '
+      - name: Public overlay config
+        run: |
+          set -euo pipefail
+          cat > .env <<EOF
+          MYSQL_ROOT_PASSWORD=ci-only-placeholder
+          DB_PASSWORD=ci-only-placeholder
+          V2_JWT_SECRET=ci-only-placeholder-0123456789abcdef0123456789abcdef
+          MODEL_INTERNAL_TOKEN=ci-only-placeholder-0123456789abcdef
+          MODEL_WEIGHTS_DIR=$PWD/model-service/weights
+          WEB_PORT=8088
+          EOF
+          docker compose -f docker-compose.yml -f docker-compose.public.yml config -q
 
   compose-smoke:
     name: Compose full stack
