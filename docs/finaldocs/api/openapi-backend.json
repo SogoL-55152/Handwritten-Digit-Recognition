@@ -3520,9 +3520,21 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "样本原图或可用副本",
             "content": {
               "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -3547,7 +3559,7 @@
             "bearer": []
           }
         ],
-        "description": "控制器当前声明 image/png；读到 JPEG 原图时可能返回 JPEG 字节。发布前应校验媒体类型与内容一致。"
+        "description": "按样本原图或可用副本的实际字节声明媒体类型。"
       }
     },
     "/api/v2/workspaces/{workspaceId}/collected-samples/summary": {
